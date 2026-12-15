@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>썬더 발리볼 - 온라인 & 아케이드 에디션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .game-title {
+            font-family: 'Jua', sans-serif;
+            text-shadow: 0 4px 0 #0369a1, 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+        .arcade-font { font-family: 'Jua', sans-serif; }
+        .btn-arcade {
+            transition: all 0.1s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25), 0 8px 15px rgba(0, 0, 0, 0.2);
+        }
+        .btn-arcade:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 rgba(0, 0, 0, 0.25), 0 12px 20px rgba(0, 0, 0, 0.25);
+        }
+        .btn-arcade:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25), 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        #canvas-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            aspect-ratio: 16 / 9;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            border-radius: 1rem;
+            overflow: hidden;
+            background-color: #38bdf8;
+        }
+        #canvas-wrapper:fullscreen,
+        #canvas-wrapper:-webkit-full-screen {
+            max-width: none !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            border-radius: 0 !important;
+            margin: 0 !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #0284c7;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .keycap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px 7px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-bottom-width: 3px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 0.72rem;
+            color: #334155;
+        }
+        .touch-btn {
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(4px);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            color: white;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+        .touch-btn:active {
+            background: rgba(255, 255, 255, 0.5);
+            transform: scale(0.95);
+        }
+        .shop-scroll::-webkit-scrollbar { width: 6px; }
+        .shop-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); border-radius: 9999px; }
+        .shop-scroll::-webkit-scrollbar-thumb { background: rgba(250, 204, 21, 0.6); border-radius: 9999px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4">
+
+    <!-- 상단 헤더 -->
+    <div class="w-full max-w-[1000px] flex flex-wrap items-center justify-between gap-2 mb-2 px-2 text-white">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl">🏐</span>
+            <h1 class="arcade-font text-xl sm:text-2xl tracking-wide drop-shadow">썬더 비치 발리볼</h1>
+            <span id="server-status-badge" class="text-[11px] bg-emerald-500/30 border border-emerald-300/50 px-2 py-0.5 rounded-full font-bold">
+                🌐 온라인 연결됨
+            </span>
+        </div>
+        
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div class="bg-slate-900/75 border border-yellow-400/60 px-3 py-1 rounded-full flex items-center gap-1.5 shadow">
+                <span class="text-base">🪙</span>
+                <span id="header-coins" class="arcade-font text-yellow-300 text-base sm:text-lg">150</span>
+            </div>
+
+            <button id="btn-open-shop" class="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-900 px-3 py-1.5 rounded-full text-xs sm:text-sm font-black shadow transition flex items-center gap-1">
+                <span>🛒</span>
+                <span>스킬·스킨 상점</span>
+            </button>
+
+            <button id="btn-fullscreen" class="bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold backdrop-blur-sm transition flex items-center gap-1">
+                <span>⛶</span>
+                <span class="hidden sm:inline">전체화면</span>
+            </button>
+
+            <button id="btn-sound" class="bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold backdrop-blur-sm transition flex items-center gap-1">
+                <span id="sound-icon">🔊</span>
+                <span class="hidden sm:inline" id="sound-text">효과음</span>
+            </button>
+            <button id="btn-pause" class="hidden bg-rose-500 hover:bg-rose-400 text-white px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow transition">
+                ⏸ 일시정지
+            </button>
+        </div>
+    </div>
+
+    <!-- 메인 게임 뷰포트 -->
+    <div id="canvas-wrapper">
+        <canvas id="gameCanvas"></canvas>
+
+        <button id="btn-exit-fullscreen" class="hidden absolute bottom-3 right-3 z-40 bg-slate-900/75 hover:bg-slate-900 text-white border border-white/25 px-3 py-1.5 rounded-full text-xs font-bold shadow-lg backdrop-blur-sm transition">
+            ⛶ 전체화면 종료
+        </button>
+
+        <!-- 스코어보드 & 스킬 HUD -->
+        <div id="hud-scoreboard" class="hidden absolute top-3 left-0 right-0 px-3 sm:px-6 flex justify-between items-start pointer-events-none">
+            <div class="flex flex-col gap-1.5">
+                <div class="flex items-center gap-3 bg-slate-900/75 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border-2 border-yellow-400 shadow-lg">
+                    <div class="w-3.5 h-3.5 rounded-full bg-yellow-400 animate-pulse"></div>
+                    <div>
+                        <div id="p1-label" class="text-[11px] text-yellow-300 font-bold">1P 플레이어</div>
+                        <div id="p1-score" class="arcade-font text-2xl sm:text-3xl text-white leading-none">0</div>
+                    </div>
+                </div>
+                <div class="bg-slate-900/80 backdrop-blur-md px-3 py-1 rounded-xl border border-yellow-400/50 text-xs font-bold text-white flex items-center gap-2 shadow">
+                    <span id="p1-skill-icon">⚡</span>
+                    <span id="p1-skill-status" class="text-yellow-300">스킬 준비됨 [Q/E]</span>
+                </div>
+            </div>
+
+            <div class="flex flex-col items-center gap-1">
+                <div class="bg-slate-900/75 backdrop-blur-md px-3.5 py-1 rounded-full border border-white/20 text-white text-[11px] sm:text-xs font-bold shadow flex items-center gap-2">
+                    <span id="match-info-text">15점 선승제</span>
+                    <span class="text-yellow-300">| 🪙 <span id="hud-coins">150</span></span>
+                </div>
+                <div id="deuce-badge" class="hidden bg-rose-600 text-white text-xs font-black px-3 py-0.5 rounded-full animate-bounce shadow">
+                    🔥 듀스 (DEUCE) 🔥
+                </div>
+            </div>
+
+            <div class="flex flex-col items-end gap-1.5">
+                <div class="flex items-center gap-3 bg-slate-900/75 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border-2 border-sky-400 shadow-lg text-right">
+                    <div>
+                        <div id="p2-label" class="text-[11px] text-sky-300 font-bold">CPU (보통)</div>
+                        <div id="p2-score" class="arcade-font text-2xl sm:text-3xl text-white leading-none">0</div>
+                    </div>
+                    <div class="w-3.5 h-3.5 rounded-full bg-sky-400 animate-pulse"></div>
+                </div>
+                <div class="bg-slate-900/80 backdrop-blur-md px-3 py-1 rounded-xl border border-sky-400/50 text-xs font-bold text-white flex items-center gap-2 shadow">
+                    <span id="p2-skill-status" class="text-sky-300">스킬 준비됨 [/]</span>
+                    <span id="p2-skill-icon">❄️</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 득점 알림 배너 -->
+        <div id="point-banner" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div class="bg-slate-900/85 backdrop-blur-md border-4 border-yellow-400 px-8 py-4 rounded-3xl transform scale-110 transition-all shadow-2xl text-center">
+                <div id="point-banner-sub" class="text-yellow-300 font-bold text-sm sm:text-base mb-1">NICE SPIKE!</div>
+                <div id="point-banner-main" class="arcade-font text-3xl sm:text-5xl text-white">1P 득점!</div>
+                <div id="point-banner-coin" class="text-amber-300 font-bold text-xs sm:text-sm mt-1">+10 코인 획득! 🪙</div>
+            </div>
+        </div>
+
+        <!-- 타이틀 및 모드 선택 화면 -->
+        <div id="screen-menu" class="absolute inset-0 bg-slate-900/65 backdrop-blur-sm flex flex-col items-center justify-center p-3 sm:p-5 text-center">
+            <div class="mb-1 inline-block bg-yellow-400 text-slate-900 font-black text-xs px-3 py-0.5 rounded-full shadow">
+                ⚡ 24종 필살기 · 8종 스킨 · 실시간 온라인 대전 ⚡
+            </div>
+            <h2 class="game-title text-3xl sm:text-5xl text-white mb-1 tracking-tight">
+                썬더 비치 발리볼
+            </h2>
+
+            <!-- 현재 장착 상태 요약 바 -->
+            <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
+                <div class="bg-slate-900/80 border border-yellow-400/50 rounded-full px-3 py-1 text-xs text-white flex items-center gap-1.5">
+                    <span class="text-yellow-300 font-bold">내 장착:</span>
+                    <span id="menu-p1-skin">⚡ 클래식 썬더</span>
+                    <span class="text-slate-400">|</span>
+                    <span id="menu-p1-skill">⚡ 시간 정지</span>
+                </div>
+                <button id="btn-menu-shop" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-xs px-3 py-1 rounded-full shadow transition">
+                    🛒 상점/커스텀 열기
+                </button>
+            </div>
+
+            <!-- 3가지 모드 선택 카드 (1인용 AI / 2인용 로컬 / 온라인 멀티플레이) -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 w-full max-w-4xl mb-2.5">
+                <!-- 1인용 AI 대전 -->
+                <div class="bg-white/95 backdrop-blur p-3.5 rounded-2xl shadow-xl border-2 border-yellow-400 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="arcade-font text-lg text-slate-800">🤖 1인용 AI 대전</span>
+                            <span class="bg-yellow-100 text-yellow-800 text-[10px] font-bold px-2 py-0.5 rounded">코인 파밍</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mb-2 text-left">AI를 이기고 상점 코인을 모으세요!</p>
+                        <div class="grid grid-cols-3 gap-1 mb-2.5" id="difficulty-selector">
+                            <button data-diff="easy" class="diff-btn py-1 rounded-lg text-[11px] font-bold border transition bg-slate-100 text-slate-600 border-slate-200">쉬움</button>
+                            <button data-diff="normal" class="diff-btn py-1 rounded-lg text-[11px] font-bold border transition bg-amber-400 text-slate-900 border-amber-500 shadow-sm">보통</button>
+                            <button data-diff="hard" class="diff-btn py-1 rounded-lg text-[11px] font-bold border transition bg-slate-100 text-slate-600 border-slate-200">어려움</button>
+                        </div>
+                    </div>
+                    <button id="btn-start-1p" class="btn-arcade w-full py-2 bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-900 arcade-font text-base rounded-xl">
+                        1인용 시작 ▶
+                    </button>
+                </div>
+
+                <!-- 실시간 온라인 멀티플레이 (Render 서버) -->
+                <div class="bg-white/95 backdrop-blur p-3.5 rounded-2xl shadow-xl border-2 border-emerald-500 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="arcade-font text-lg text-slate-800">🌐 온라인 대전</span>
+                            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded">실시간 1:1</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mb-2 text-left">방 코드를 만들어 친구와 원격으로 대결하세요!</p>
+                        <div class="flex gap-1.5 mb-2.5">
+                            <input id="input-room-code" type="text" maxlength="4" placeholder="방 코드 4자리" class="w-full px-2.5 py-1.5 text-xs font-black uppercase text-center border-2 border-slate-300 rounded-lg focus:outline-none focus:border-emerald-500 text-slate-800">
+                            <button id="btn-join-online" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg shrink-0">
+                                입장
+                            </button>
+                        </div>
+                    </div>
+                    <button id="btn-create-online" class="btn-arcade w-full py-2 bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-900 arcade-font text-base rounded-xl">
+                        🌐 온라인 방 만들기
+                    </button>
+                </div>
+
+                <!-- 2인용 로컬 대전 -->
+                <div class="bg-white/95 backdrop-blur p-3.5 rounded-2xl shadow-xl border-2 border-sky-400 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="arcade-font text-lg text-slate-800">👥 2인용 로컬</span>
+                            <span class="bg-sky-100 text-sky-800 text-[10px] font-bold px-2 py-0.5 rounded">한 기기 2P</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mb-2 text-left">한 키보드로 둘이서 바로 대결합니다.</p>
+                        <div class="bg-slate-100 rounded-lg p-1.5 mb-2.5 text-left text-[10px] text-slate-600">
+                            <div><strong>1P:</strong> WASD · Space · Q/E</div>
+                            <div><strong>2P:</strong> 방향키 · Enter · /</div>
+                        </div>
+                    </div>
+                    <button id="btn-start-2p" class="btn-arcade w-full py-2 bg-gradient-to-r from-sky-400 to-blue-500 text-white arcade-font text-base rounded-xl">
+                        2인용 시작 ▶
+                    </button>
+                </div>
+            </div>
+
+            <label class="inline-flex items-center gap-2 bg-slate-900/70 text-white px-3.5 py-1 rounded-full text-xs cursor-pointer border border-white/20">
+                <input type="checkbox" id="chk-deuce" checked class="w-3.5 h-3.5 accent-yellow-400 rounded">
+                <span>14:14 동점 시 <strong>듀스(2점 차 승리)</strong> 규칙 적용</span>
+            </label>
+        </div>
+
+        <!-- 온라인 대기실 모달 -->
+        <div id="screen-online-lobby" class="hidden absolute inset-0 bg-slate-900/85 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center z-30">
+            <div class="text-4xl mb-2 animate-bounce">📡</div>
+            <h3 id="lobby-title" class="arcade-font text-3xl sm:text-4xl text-white mb-2">상대방 접속 대기 중...</h3>
+            <p id="lobby-desc" class="text-sky-200 text-xs sm:text-sm mb-4">아래 4자리 초대 코드를 친구에게 알려주세요!</p>
+
+            <div id="lobby-code-box" class="bg-slate-800 border-2 border-emerald-400 rounded-2xl px-8 py-4 mb-5 shadow-xl">
+                <div class="text-xs text-emerald-300 font-bold mb-1">방 초대 코드</div>
+                <div id="lobby-room-code" class="arcade-font text-5xl text-yellow-300 tracking-widest">----</div>
+            </div>
+
+            <button id="btn-cancel-online" class="btn-arcade px-6 py-2.5 bg-slate-200 text-slate-800 arcade-font text-lg rounded-xl">
+                취소하고 나가기
+            </button>
+        </div>
+
+        <!-- 스킬 & 스킨 통합 상점 모달 -->
+        <div id="screen-shop" class="hidden absolute inset-0 bg-slate-900/90 backdrop-blur-md flex flex-col p-3 sm:p-5 z-30">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/15">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🛒</span>
+                    <h3 class="arcade-font text-2xl sm:text-3xl text-white">상점 & 커스터마이징</h3>
+                </div>
+
+                <div class="flex bg-slate-800 p-1 rounded-xl border border-white/10">
+                    <button id="tab-skills" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-yellow-400 text-slate-900 transition">
+                        ⚡ 필살기 스킬 (24종)
+                    </button>
+                    <button id="tab-skins" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-black text-slate-300 hover:text-white transition">
+                        🎨 피카츄 스킨 (8종)
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <div class="bg-slate-800 border border-yellow-400/60 px-3 py-1 rounded-full flex items-center gap-1.5">
+                        <span>🪙</span>
+                        <span id="shop-coins" class="arcade-font text-yellow-300 text-base sm:text-lg">150</span>
+                    </div>
+                    <button id="btn-close-shop" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition">
+                        ✕ 닫기
+                    </button>
+                </div>
+            </div>
+
+            <div id="shop-feedback" class="hidden mt-2 py-1.5 px-3 rounded-lg text-xs font-bold text-center bg-amber-500/20 border border-amber-400 text-amber-200"></div>
+
+            <div id="shop-grid" class="shop-scroll flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 py-3 pr-1"></div>
+        </div>
+
+        <!-- 일시정지 모달 -->
+        <div id="screen-pause" class="hidden absolute inset-0 bg-slate-900/75 backdrop-blur-sm flex flex-col items-center justify-center p-4 z-20">
+            <h3 class="arcade-font text-4xl sm:text-5xl text-white mb-6">일시정지</h3>
+            <div class="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
+                <button id="btn-resume" class="btn-arcade flex-1 py-3 bg-emerald-400 text-slate-900 arcade-font text-xl rounded-xl">계속하기</button>
+                <button id="btn-quit" class="btn-arcade flex-1 py-3 bg-slate-200 text-slate-800 arcade-font text-xl rounded-xl">메인 메뉴</button>
+            </div>
+        </div>
+
+        <!-- 게임 종료 / 승리 화면 -->
+        <div id="screen-gameover" class="hidden absolute inset-0 bg-slate-900/85 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center z-20">
+            <div class="text-5xl sm:text-6xl mb-2 animate-bounce">🏆</div>
+            <div id="winner-subtitle" class="text-yellow-300 font-bold text-sm sm:text-lg tracking-wider mb-1">MATCH COMPLETE!</div>
+            <h3 id="winner-title" class="game-title text-4xl sm:text-6xl text-white mb-3">1P 승리!</h3>
+            
+            <div class="bg-white/10 border border-white/20 rounded-2xl px-8 py-3 mb-3 flex items-center gap-6">
+                <div class="text-center">
+                    <div id="final-p1-name" class="text-xs text-yellow-300 font-bold">1P</div>
+                    <div id="final-p1-score" class="arcade-font text-4xl text-white">15</div>
+                </div>
+                <div class="arcade-font text-2xl text-slate-400">:</div>
+                <div class="text-center">
+                    <div id="final-p2-name" class="text-xs text-sky-300 font-bold">CPU</div>
+                    <div id="final-p2-score" class="arcade-font text-4xl text-white">10</div>
+                </div>
+            </div>
+
+            <div id="reward-badge" class="bg-yellow-400/20 border border-yellow-400 text-yellow-200 px-4 py-1.5 rounded-full text-sm font-bold mb-5">
+                🎉 경기 보상: +100 코인 획득! 🪙
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 w-full max-w-md">
+                <button id="btn-rematch" class="btn-arcade flex-1 py-3 bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-900 arcade-font text-xl rounded-xl">🔄 다시 하기</button>
+                <button id="btn-gameover-shop" class="btn-arcade flex-1 py-3 bg-emerald-400 text-slate-900 arcade-font text-xl rounded-xl">🛒 상점 가기</button>
+                <button id="btn-home" class="btn-arcade flex-1 py-3 bg-white text-slate-800 arcade-font text-xl rounded-xl">🏠 메인 메뉴</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 하단 조작법 안내 바 -->
+    <div class="w-full max-w-[1000px] mt-2.5 bg-white/90 backdrop-blur rounded-xl p-2.5 shadow-lg hidden md:flex items-center justify-between text-xs text-slate-700">
+        <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 bg-yellow-400 text-slate-900 font-black rounded">1P / 온라인 내 캐릭터</span>
+            <span>이동 <span class="keycap">A</span><span class="keycap">D</span> 또는 <span class="keycap">◀</span><span class="keycap">▶</span></span>
+            <span>점프 <span class="keycap">W</span> / <span class="keycap">▲</span></span>
+            <span>스파이크 <span class="keycap">Space</span></span>
+            <span class="text-rose-600 font-bold">스킬 <span class="keycap">Q</span>/<span class="keycap">E</span></span>
+        </div>
+        <div class="text-slate-500 font-bold">🌐 온라인 대전 시 양쪽 모두 WASD + Space + Q/E 사용 가능!</div>
+    </div>
+
+    <!-- 모바일 터치 컨트롤 -->
+    <div id="mobile-controls" class="w-full max-w-[1000px] mt-2.5 flex md:hidden items-center justify-between px-2 select-none">
+        <div class="flex gap-2.5">
+            <button id="touch-left" class="touch-btn w-13 h-13 text-xl">◀</button>
+            <button id="touch-right" class="touch-btn w-13 h-13 text-xl">▶</button>
+        </div>
+        <div class="flex gap-2">
+            <button id="touch-skill" class="touch-btn w-13 h-13 bg-purple-600/75 border-purple-300 text-xs">⚡스킬</button>
+            <button id="touch-spike" class="touch-btn w-13 h-13 bg-rose-500/75 border-rose-300 text-xs">🔥강타</button>
+            <button id="touch-jump" class="touch-btn w-13 h-13 bg-yellow-400/75 border-yellow-200 text-xs text-slate-900">▲점프</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. 스킬(24종) & 피카츄 스킨(8종) 카탈로그 정의
+         * ============================================================================
+         */
+        const SKILLS_CATALOG = [
+            { id: 'timestop', name: '시간 정지', icon: '⚡', price: 0, cooldown: 540, color: '#facc15', desc: '2.2초간 상대방과 공의 시간을 완전히 멈추고 나만 자유롭게 움직여 찬스를 만듭니다.' },
+            { id: 'icesmash', name: '아이스 스매시', icon: '❄️', price: 120, cooldown: 480, color: '#38bdf8', desc: '다음 타격 시 초고속 얼음 구슬을 발사하며, 공을 건드린 상대를 1.6초간 빙결시킵니다.' },
+            { id: 'superjump', name: '로켓 부스터', icon: '🚀', price: 160, cooldown: 420, color: '#f43f5e', desc: '4.5초간 이동 속도와 점프 높이가 1.45배 상승하며 공중 기동력이 극대화됩니다.' },
+            { id: 'firesmash', name: '파이어 강스매시', icon: '🔥', price: 180, cooldown: 450, color: '#f97316', desc: '다음 타격 시 중력을 거의 받지 않는 초강력 직선 화염 스매시를 꽂아 넣습니다.' },
+            { id: 'shield', name: '철벽 방어막', icon: '🧱', price: 200, cooldown: 600, color: '#10b981', desc: '3.5초간 내 코트 바닥 전체에 실점을 막고 공을 높이 튕겨내는 에너지 보호막을 펼칩니다.' },
+            { id: 'ghostball', name: '투명 마구', icon: '🌀', price: 240, cooldown: 480, color: '#818cf8', desc: '다음 타격 시 공이 상대 코트에서 반투명하게 사라지며 상하로 요동치는 마구를 날립니다.' },
+            { id: 'tornado', name: '회오리 바람', icon: '🌪️', price: 260, cooldown: 510, color: '#2dd4bf', desc: '3.2초간 상대 코트에 강한 돌풍을 일으켜 상대를 뒤로 밀어내고 공의 궤적을 휘게 만듭니다.' },
+            { id: 'confusion', name: '혼란 최면파', icon: '😵', price: 270, cooldown: 540, color: '#a855f7', desc: '3.0초간 상대방의 좌우 이동 방향키를 반대로 뒤집어 혼란에 빠뜨립니다.' },
+            { id: 'giant', name: '거대화', icon: '🍄', price: 280, cooldown: 570, color: '#ec4899', desc: '4.5초간 캐릭터 몸집이 1.7배 커지며 점프력과 타격 파워가 폭발적으로 증가합니다.' },
+            { id: 'teleport', name: '번개 텔레포트', icon: '⚡', price: 290, cooldown: 420, color: '#eab308', desc: '공 바로 아래 공중으로 순간이동하며 점프와 스파이크 판정을 즉시 발동 준비 상태로 만듭니다.' },
+            { id: 'magnet', name: '자석 토스', icon: '🧲', price: 310, cooldown: 480, color: '#ef4444', desc: '어디에 있는 공이든 네트 위 내 머리 위 최적의 스파이크 타점으로 즉시 끌어당겨 0.5초간 띄웁니다.' },
+            { id: 'earthquake', name: '대지진 스텀프', icon: '🌋', price: 330, cooldown: 540, color: '#b45309', desc: '지면을 강타해 충격파를 일으켜 지상에 있는 상대를 공중으로 높이 튕겨 올립니다.' },
+            { id: 'meteor', name: '메테오 드롭', icon: '☄️', price: 340, cooldown: 540, color: '#dc2626', desc: '공을 하늘 높이 쏘아 올린 뒤 상대 코트 빈 지점을 향해 수직 운석 강타를 내리꽂습니다.' },
+            { id: 'miniball', name: '초소형 마구', icon: '🔬', price: 360, cooldown: 480, color: '#14b8a6', desc: '다음 타격 시 공 크기가 절반으로 줄어들며 초고속 탄환처럼 날아갑니다.' },
+            { id: 'slowfield', name: '슬로우 필드', icon: '🫧', price: 370, cooldown: 600, color: '#06b6d4', desc: '4.0초간 상대 코트 전체에 중력 왜곡 필드를 펼쳐 상대의 이동과 점프 속도를 50% 늦춥니다.' },
+            { id: 'zigzag', name: '번개 지그재그', icon: '〰️', price: 410, cooldown: 510, color: '#eab308', desc: '다음 타격 시 공이 위아래로 날카롭게 지그재그 궤적을 그리며 꺾여 날아갑니다.' },
+            { id: 'clone', name: '분신술', icon: '👥', price: 420, cooldown: 660, color: '#8b5cf6', desc: '5.0초간 내 코트에 홀로그램 분신 팀원을 소환해 자동으로 공을 추적하고 받아쳐 줍니다.' },
+            { id: 'trampoline', name: '스프링 트램펄린', icon: '🎪', price: 440, cooldown: 570, color: '#ec4899', desc: '4.5초간 내 코트 중앙에 점프대를 설치해 밟을 때마다 하늘 높이 슈퍼 점프합니다.' },
+            { id: 'netwall', name: '거대 네트 장벽', icon: '🗼', price: 450, cooldown: 600, color: '#f59e0b', desc: '4.0초간 중앙 네트 높이가 2배로 치솟아 상대의 스파이크와 공격을 철벽 차단합니다.' },
+            { id: 'boomerang', name: '부메랑 커브', icon: '🪃', price: 480, cooldown: 480, color: '#10b981', desc: '다음 타격 시 공이 빠르게 날아가다가 상대 코트 상공에서 급격히 꺾여 낙하하는 마구를 발사합니다.' },
+            { id: 'mirror', name: '미러 반사벽', icon: '🪞', price: 500, cooldown: 600, color: '#38bdf8', desc: '3.0초간 내 코트 전방에 거울 방패를 세워 상대의 강스파이크를 그대로 되받아칩니다.' },
+            { id: 'thunderbolt', name: '백만볼트 충격파', icon: '🌩️', price: 520, cooldown: 570, color: '#facc15', desc: '상대 머리 위에 번개를 내리꽂아 1.4초간 감전 기절시키고 공을 상대 코트로 강하게 튕깁니다.' },
+            { id: 'blackhole', name: '블랙홀 스매시', icon: '🕳️', price: 580, cooldown: 630, color: '#6366f1', desc: '상대 코트 바닥에 3.5초간 중력 블랙홀을 생성해 상대와 공을 강하게 끌어당깁니다.' },
+            { id: 'goldfever', name: '골든 피버', icon: '👑', price: 650, cooldown: 600, color: '#fbbf24', desc: '5.0초간 황금 오라를 두르고 득점 시 보너스 +30 코인을 추가로 획득하며 스파이크가 강화됩니다.' }
+        ];
+
+        const SKINS_CATALOG = [
+            { id: 'classic', name: '클래식 썬더', icon: '⚡', price: 0, bodyColor: '#facc15', accentColor: '#ea580c', cheekColor: '#f43f5e', accessory: 'headband', desc: '언제나 활기찬 오리지널 노란 전기 마스코트!' },
+            { id: 'aqua', name: '서퍼 아쿠아', icon: '🌊', price: 100, bodyColor: '#38bdf8', accentColor: '#1d4ed8', cheekColor: '#0284c7', accessory: 'goggles', desc: '시원한 파도를 가르는 여름 해변의 물놀이 스킨!' },
+            { id: 'hiphop', name: '힙합 스웨그', icon: '🕶️', price: 150, bodyColor: '#fde047', accentColor: '#1e293b', cheekColor: '#fb7185', accessory: 'sunglasses', desc: '까만 선글라스와 스냅백 모자로 멋을 낸 스트릿 스타일!' },
+            { id: 'ninja', name: '그림자 닌자', icon: '🥷', price: 200, bodyColor: '#334155', accentColor: '#ef4444', cheekColor: '#dc2626', accessory: 'ninja', desc: '붉은 두건과 예리한 눈빛을 지닌 코트의 암살자!' },
+            { id: 'mecha', name: '메카 사이보그', icon: '🤖', price: 250, bodyColor: '#cbd5e1', accentColor: '#06b6d4', cheekColor: '#22d3ee', accessory: 'visor', desc: '첨단 네온 바이저와 강철 장갑을 장착한 미래형 로봇!' },
+            { id: 'king', name: '로열 킹', icon: '👑', price: 300, bodyColor: '#fbbf24', accentColor: '#9333ea', cheekColor: '#f43f5e', accessory: 'crown', desc: '황금 왕관과 보라색 망토를 두른 비치 발리볼의 제왕!' },
+            { id: 'shadow', name: '다크 섀도우', icon: '😈', price: 350, bodyColor: '#581c87', accentColor: '#f43f5e', cheekColor: '#e11d48', accessory: 'horns', desc: '보랏빛 어둠의 오라와 작은 뿔을 지닌 카리스마 스킨!' },
+            { id: 'rainbow', name: '레인보우 스타', icon: '🌈', price: 450, bodyColor: 'rainbow', accentColor: '#ffffff', cheekColor: '#f472b6', accessory: 'star', desc: '몸 색깔이 무지갯빛으로 시시각각 변하는 전설의 스킨!' }
+        ];
+
+        function renderMascotSkin(ctx, skin, radius, dir, isDiving = false, diveDir = 0, isClone = false) {
+            ctx.save();
+            if (isClone) ctx.globalAlpha = 0.65;
+            if (isDiving) ctx.rotate(diveDir * 0.55);
+
+            let mainFill = skin.bodyColor;
+            if (skin.bodyColor === 'rainbow') {
+                const hue = (Date.now() * 0.15) % 360;
+                mainFill = `hsl(${hue}, 90%, 60%)`;
+            }
+
+            ctx.fillStyle = mainFill;
+            ctx.beginPath();
+            ctx.arc(0, 2, radius, Math.PI, 0, false);
+            ctx.lineTo(radius, radius - 4);
+            ctx.quadraticCurveTo(0, radius + 6, -radius, radius - 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = isClone ? '#38bdf8' : '#1e293b';
+            ctx.stroke();
+
+            ctx.fillStyle = mainFill;
+            ctx.beginPath();
+            ctx.ellipse(-12 * dir, -radius - 4, 6, 14, -0.3 * dir, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = skin.accentColor;
+            ctx.beginPath();
+            ctx.arc(-14 * dir, -radius - 11, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (skin.accessory === 'sunglasses') {
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.roundRect(2 * dir - (dir === -1 ? 16 : 0), -9, 16, 9, 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(5 * dir, -7);
+                ctx.lineTo(10 * dir, -3);
+                ctx.stroke();
+            } else if (skin.accessory === 'visor') {
+                ctx.fillStyle = '#06b6d4';
+                ctx.beginPath();
+                ctx.roundRect(1 * dir - (dir === -1 ? 18 : 0), -10, 18, 9, 4);
+                ctx.fill();
+                ctx.strokeStyle = '#ecfeff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = skin.accessory === 'ninja' ? '#fef08a' : '#0f172a';
+                ctx.beginPath();
+                ctx.arc(11 * dir, -4, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(12.5 * dir, -5.5, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = skin.cheekColor;
+            ctx.beginPath();
+            ctx.arc(6 * dir, 5, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (skin.accessory === 'headband' || skin.accessory === 'ninja') {
+                ctx.strokeStyle = skin.accentColor;
+                ctx.lineWidth = 4.5;
+                ctx.beginPath();
+                ctx.moveTo(-radius + 3, -12);
+                ctx.lineTo(radius - 3, -12);
+                ctx.stroke();
+            } else if (skin.accessory === 'goggles') {
+                ctx.fillStyle = '#0284c7';
+                ctx.strokeStyle = '#e0f2fe';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(6 * dir, -16, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else if (skin.accessory === 'crown') {
+                ctx.fillStyle = '#facc15';
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-10, -radius + 2);
+                ctx.lineTo(-12, -radius - 12);
+                ctx.lineTo(-4, -radius - 5);
+                ctx.lineTo(0, -radius - 15);
+                ctx.lineTo(4, -radius - 5);
+                ctx.lineTo(12, -radius - 12);
+                ctx.lineTo(10, -radius + 2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            } else if (skin.accessory === 'horns') {
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.moveTo(4 * dir, -radius + 2);
+                ctx.lineTo(10 * dir, -radius - 13);
+                ctx.lineTo(14 * dir, -radius + 4);
+                ctx.closePath();
+                ctx.fill();
+            } else if (skin.accessory === 'star') {
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(8 * dir, -radius - 6, 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        class SoundEffects {
+            constructor() { this.ctx = null; this.enabled = true; }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            toggle() { this.enabled = !this.enabled; return this.enabled; }
+            playJump() {
+                if (!this.enabled) return; this.init();
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain(), now = this.ctx.currentTime;
+                osc.type = 'sine'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+                gain.gain.setValueAtTime(0.16, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.15);
+            }
+            playHit() {
+                if (!this.enabled) return; this.init();
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain(), now = this.ctx.currentTime;
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(340, now); osc.frequency.exponentialRampToValueAtTime(140, now + 0.09);
+                gain.gain.setValueAtTime(0.26, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.1);
+            }
+            playSpike() {
+                if (!this.enabled) return; this.init();
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain(), now = this.ctx.currentTime;
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(240, now); osc.frequency.exponentialRampToValueAtTime(55, now + 0.22);
+                gain.gain.setValueAtTime(0.32, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.23);
+            }
+            playSkill() {
+                if (!this.enabled) return; this.init();
+                const now = this.ctx.currentTime;
+                [440, 660, 880, 1180].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now + i * 0.035);
+                    gain.gain.setValueAtTime(0.18, now + i * 0.035); gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.035 + 0.22);
+                    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now + i * 0.035); osc.stop(now + i * 0.035 + 0.23);
+                });
+            }
+            playCoin() {
+                if (!this.enabled) return; this.init();
+                const now = this.ctx.currentTime;
+                [987.77, 1318.51].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now + i * 0.06);
+                    gain.gain.setValueAtTime(0.16, now + i * 0.06); gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.06 + 0.16);
+                    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now + i * 0.06); osc.stop(now + i * 0.06 + 0.17);
+                });
+            }
+            playDive() {
+                if (!this.enabled) return; this.init();
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain(), now = this.ctx.currentTime;
+                osc.type = 'sine'; osc.frequency.setValueAtTime(400, now); osc.frequency.exponentialRampToValueAtTime(160, now + 0.18);
+                gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.19);
+            }
+            playScore() {
+                if (!this.enabled) return; this.init();
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                    gain.gain.setValueAtTime(0.18, now + idx * 0.06); gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.06 + 0.18);
+                    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.2);
+                });
+            }
+            playWin() {
+                if (!this.enabled) return; this.init();
+                const now = this.ctx.currentTime;
+                const melody = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50], times = [0, 0.1, 0.2, 0.32, 0.48, 0.6];
+                melody.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                    osc.type = 'square'; osc.frequency.setValueAtTime(freq, now + times[idx]);
+                    gain.gain.setValueAtTime(0.14, now + times[idx]); gain.gain.exponentialRampToValueAtTime(0.01, now + times[idx] + 0.25);
+                    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now + times[idx]); osc.stop(now + times[idx] + 0.26);
+                });
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        const GAME_WIDTH = 960;
+        const GAME_HEIGHT = 540;
+        const GROUND_Y = 475;
+        const NET_X = GAME_WIDTH / 2;
+        const NET_WIDTH = 14;
+        const BASE_NET_HEIGHT = 120;
+        let NET_HEIGHT = BASE_NET_HEIGHT;
+        let NET_TOP_Y = GROUND_Y - NET_HEIGHT;
+
+        const GRAVITY = 0.52;
+        const BALL_GRAVITY = 0.36;
+        const BALL_RADIUS = 22;
+        const BASE_PLAYER_RADIUS = 30;
+        const WIN_SCORE = 15;
+
+        class Particle {
+            constructor(x, y, vx, vy, color, size, life) {
+                this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+                this.color = color; this.size = size; this.life = life; this.maxLife = life;
+            }
+            update() { this.x += this.vx; this.y += this.vy; this.vy += 0.15; this.life--; }
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.life / this.maxLife);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        class HologramClone {
+            constructor(owner) {
+                this.owner = owner; this.id = owner.id;
+                this.x = owner.x + (owner.id === 1 ? 65 : -65);
+                this.y = GROUND_Y - BASE_PLAYER_RADIUS;
+                this.vx = 0; this.vy = 0; this.radius = BASE_PLAYER_RADIUS;
+                this.isGrounded = true; this.life = 300;
+            }
+            update(ball) {
+                this.life--;
+                const targetX = this.id === 1
+                    ? Math.min(NET_X - 40, Math.max(40, ball.x - 20))
+                    : Math.max(NET_X + 40, Math.min(GAME_WIDTH - 40, ball.x + 20));
+                if (this.x < targetX - 8) this.vx = 5.2;
+                else if (this.x > targetX + 8) this.vx = -5.2;
+                else this.vx = 0;
+
+                if (Math.abs(ball.x - this.x) < 60 && this.y - ball.y > 35 && this.y - ball.y < 140 && this.isGrounded) {
+                    this.vy = -12.0; this.isGrounded = false;
+                }
+                this.vy += GRAVITY; this.x += this.vx; this.y += this.vy;
+                if (this.y >= GROUND_Y - this.radius) { this.y = GROUND_Y - this.radius; this.vy = 0; this.isGrounded = true; }
+                const minX = this.id === 1 ? this.radius + 8 : NET_X + NET_WIDTH / 2 + this.radius + 4;
+                const maxX = this.id === 1 ? NET_X - NET_WIDTH / 2 - this.radius - 4 : GAME_WIDTH - this.radius - 8;
+                this.x = Math.max(minX, Math.min(maxX, this.x));
+
+                const dx = ball.x - this.x, dy = ball.y - this.y, dist = Math.hypot(dx, dy);
+                if (dist < this.radius + ball.radius) {
+                    const nx = dist === 0 ? 0 : dx / dist, ny = dist === 0 ? -1 : dy / dist;
+                    ball.x = this.x + nx * (this.radius + ball.radius + 2);
+                    ball.y = this.y + ny * (this.radius + ball.radius + 2);
+                    const forwardDir = this.id === 1 ? 1 : -1;
+                    ball.vx = forwardDir * 8.2; ball.vy = -9.8;
+                    ball.isSpiked = false; ball.shotEffect = null;
+                    sfx.playHit();
+                    game.spawnParticles(ball.x, ball.y, '#8b5cf6', 10);
+                }
+            }
+            draw(ctx) {
+                ctx.save(); ctx.translate(this.x, this.y);
+                renderMascotSkin(ctx, this.owner.skin, this.radius, this.id === 1 ? 1 : -1, false, 0, true);
+                ctx.restore();
+            }
+        }
+
+        class Player {
+            constructor(id, x, isAI = false) {
+                this.id = id; this.startX = x; this.x = x;
+                this.radius = BASE_PLAYER_RADIUS; this.y = GROUND_Y - this.radius;
+                this.vx = 0; this.vy = 0; this.isAI = isAI;
+                this.skillId = id === 1 ? 'timestop' : 'icesmash';
+                this.skin = id === 1 ? SKINS_CATALOG[0] : SKINS_CATALOG[1];
+                this.baseSpeed = 6.2; this.speed = this.baseSpeed; this.jumpForce = -13.2;
+                this.isGrounded = true; this.isDiving = false; this.diveTimer = 0; this.diveDir = 0;
+                this.spikeCooldown = 0; this.spikeFlash = 0; this.actionPressed = false; this.prevActionPressed = false;
+                this.skillCooldown = 0; this.skillMaxCooldown = 540; this.skillPressed = false; this.prevSkillPressed = false;
+                this.resetTimers();
+            }
+            resetTimers() {
+                this.frozenTimer = 0; this.stunTimer = 0; this.timeStopTimer = 0; this.giantTimer = 0;
+                this.shieldTimer = 0; this.windTimer = 0; this.slowFieldTimer = 0; this.netWallTimer = 0;
+                this.blackHoleTimer = 0; this.blackHoleX = 0; this.boostTimer = 0; this.confuseTimer = 0;
+                this.trampolineTimer = 0; this.mirrorTimer = 0; this.goldFeverTimer = 0; this.pendingShotType = null;
+            }
+            equip(skillId, skinId) {
+                const foundSkill = SKILLS_CATALOG.find(s => s.id === skillId) || SKILLS_CATALOG[0];
+                this.skillId = foundSkill.id; this.skillMaxCooldown = foundSkill.cooldown;
+                const foundSkin = SKINS_CATALOG.find(s => s.id === skinId) || SKINS_CATALOG[0];
+                this.skin = foundSkin;
+            }
+            reset() {
+                this.radius = BASE_PLAYER_RADIUS; this.x = this.startX; this.y = GROUND_Y - this.radius;
+                this.vx = 0; this.vy = 0; this.isGrounded = true; this.isDiving = false; this.diveTimer = 0;
+                this.spikeCooldown = 0; this.spikeFlash = 0;
+                this.resetTimers();
+            }
+            activateSkill(ball, opponent) {
+                const skill = SKILLS_CATALOG.find(s => s.id === this.skillId);
+                if (!skill || this.skillCooldown > 0 || this.frozenTimer > 0 || this.stunTimer > 0) return;
+
+                this.skillCooldown = skill.cooldown;
+                sfx.playSkill();
+                game.shakeTimer = 10;
+                const forwardDir = this.id === 1 ? 1 : -1;
+
+                switch (this.skillId) {
+                    case 'timestop': this.timeStopTimer = 132; game.spawnParticles(this.x, this.y, '#38bdf8', 24); break;
+                    case 'icesmash': this.pendingShotType = 'ice'; game.spawnParticles(this.x, this.y, '#7dd3fc', 18); break;
+                    case 'firesmash': this.pendingShotType = 'fire'; game.spawnParticles(this.x, this.y, '#f97316', 18); break;
+                    case 'shield': this.shieldTimer = 210; game.spawnParticles(this.x, GROUND_Y - 10, '#10b981', 20); break;
+                    case 'ghostball': this.pendingShotType = 'ghost'; game.spawnParticles(this.x, this.y, '#818cf8', 18); break;
+                    case 'tornado': this.windTimer = 192; game.spawnParticles(NET_X + forwardDir * 80, GROUND_Y - 80, '#2dd4bf', 25); break;
+                    case 'giant':
+                        this.giantTimer = 270; this.radius = BASE_PLAYER_RADIUS * 1.65;
+                        this.y = Math.min(this.y, GROUND_Y - this.radius);
+                        game.spawnParticles(this.x, this.y, '#ec4899', 22);
+                        break;
+                    case 'teleport': {
+                        const minX = this.id === 1 ? this.radius + 10 : NET_X + NET_WIDTH / 2 + this.radius + 6;
+                        const maxX = this.id === 1 ? NET_X - NET_WIDTH / 2 - this.radius - 6 : GAME_WIDTH - this.radius - 10;
+                        this.x = Math.max(minX, Math.min(maxX, ball.x - forwardDir * 15));
+                        this.y = Math.min(GROUND_Y - this.radius, Math.max(90, ball.y + 32));
+                        this.vy = -5.5; this.isGrounded = false; this.spikeFlash = 22;
+                        game.spawnParticles(this.x, this.y, '#facc15', 24);
+                        break;
+                    }
+                    case 'magnet':
+                        ball.x = this.id === 1 ? NET_X - 75 : NET_X + 75;
+                        ball.y = 185; ball.vx = 0; ball.vy = -1.5; ball.frozen = false; ball.magnetHoldTimer = 30;
+                        game.spawnParticles(ball.x, ball.y, '#ef4444', 22);
+                        break;
+                    case 'meteor':
+                        ball.x = this.id === 1 ? GAME_WIDTH * 0.76 : GAME_WIDTH * 0.24;
+                        ball.y = 55; ball.vx = forwardDir * 1.5; ball.vy = 16.5;
+                        ball.isSpiked = true; ball.shotEffect = 'fire'; ball.frozen = false;
+                        game.spawnParticles(ball.x, ball.y, '#dc2626', 26);
+                        break;
+                    case 'slowfield': this.slowFieldTimer = 240; game.spawnParticles(NET_X + forwardDir * 180, GROUND_Y - 60, '#06b6d4', 24); break;
+                    case 'clone': game.spawnClone(this); game.spawnParticles(this.x, this.y, '#8b5cf6', 22); break;
+                    case 'netwall': this.netWallTimer = 240; game.spawnParticles(NET_X, NET_TOP_Y, '#f59e0b', 24); break;
+                    case 'boomerang': this.pendingShotType = 'boomerang'; game.spawnParticles(this.x, this.y, '#10b981', 18); break;
+                    case 'thunderbolt':
+                        opponent.stunTimer = 84; opponent.vy = -6.0; game.shakeTimer = 14;
+                        game.spawnParticles(opponent.x, opponent.y - 20, '#facc15', 28);
+                        break;
+                    case 'blackhole':
+                        this.blackHoleTimer = 210;
+                        this.blackHoleX = this.id === 1 ? GAME_WIDTH * 0.75 : GAME_WIDTH * 0.25;
+                        game.spawnParticles(this.blackHoleX, GROUND_Y - 20, '#6366f1', 26);
+                        break;
+                    case 'superjump': this.boostTimer = 270; game.spawnParticles(this.x, this.y, '#f43f5e', 22); break;
+                    case 'confusion': opponent.confuseTimer = 180; game.spawnParticles(opponent.x, opponent.y - 25, '#a855f7', 24); break;
+                    case 'earthquake':
+                        game.shakeTimer = 18;
+                        if (opponent.isGrounded) { opponent.vy = -14.5; opponent.isGrounded = false; }
+                        game.spawnParticles(opponent.x, GROUND_Y, '#b45309', 28);
+                        break;
+                    case 'miniball': this.pendingShotType = 'miniball'; game.spawnParticles(this.x, this.y, '#14b8a6', 18); break;
+                    case 'zigzag': this.pendingShotType = 'zigzag'; game.spawnParticles(this.x, this.y, '#eab308', 18); break;
+                    case 'trampoline': this.trampolineTimer = 270; game.spawnParticles(this.id === 1 ? NET_X * 0.5 : NET_X * 1.5, GROUND_Y, '#ec4899', 20); break;
+                    case 'mirror': this.mirrorTimer = 180; game.spawnParticles(NET_X - forwardDir * 45, GROUND_Y - 80, '#38bdf8', 22); break;
+                    case 'goldfever': this.goldFeverTimer = 300; game.spawnParticles(this.x, this.y, '#fbbf24', 28); break;
+                }
+            }
+            update(input, ball, opponent, difficulty) {
+                if (this.spikeCooldown > 0) this.spikeCooldown--;
+                if (this.spikeFlash > 0) this.spikeFlash--;
+                if (this.skillCooldown > 0) this.skillCooldown--;
+                if (this.timeStopTimer > 0) this.timeStopTimer--;
+                if (this.shieldTimer > 0) this.shieldTimer--;
+                if (this.windTimer > 0) this.windTimer--;
+                if (this.slowFieldTimer > 0) this.slowFieldTimer--;
+                if (this.netWallTimer > 0) this.netWallTimer--;
+                if (this.blackHoleTimer > 0) this.blackHoleTimer--;
+                if (this.boostTimer > 0) this.boostTimer--;
+                if (this.confuseTimer > 0) this.confuseTimer--;
+                if (this.trampolineTimer > 0) this.trampolineTimer--;
+                if (this.mirrorTimer > 0) this.mirrorTimer--;
+                if (this.goldFeverTimer > 0) this.goldFeverTimer--;
+
+                if (this.giantTimer > 0) {
+                    this.giantTimer--;
+                    if (this.giantTimer === 0) this.radius = BASE_PLAYER_RADIUS;
+                }
+
+                if (opponent.timeStopTimer > 0 || this.frozenTimer > 0 || this.stunTimer > 0) {
+                    if (this.frozenTimer > 0) this.frozenTimer--;
+                    if (this.stunTimer > 0) this.stunTimer--;
+                    return;
+                }
+
+                let moveLeft = false, moveRight = false, jump = false, up = false, down = false, action = false, skill = false;
+
+                if (this.isAI) {
+                    const aiCmd = this.computeAI(ball, difficulty);
+                    ({ left: moveLeft, right: moveRight, jump, up, down, action, skill } = aiCmd);
+                } else {
+                    this.speed = this.baseSpeed;
+                    ({ left: moveLeft, right: moveRight, jump, up, down, action, skill } = input);
+                }
+
+                this.prevActionPressed = this.actionPressed;
+                this.actionPressed = action;
+                const actionJustPressed = this.actionPressed && !this.prevActionPressed;
+
+                this.prevSkillPressed = this.skillPressed;
+                this.skillPressed = skill;
+                const skillJustPressed = this.skillPressed && !this.prevSkillPressed;
+
+                if (skillJustPressed) this.activateSkill(ball, opponent);
+
+                if (this.confuseTimer > 0) { const tmp = moveLeft; moveLeft = moveRight; moveRight = tmp; }
+
+                const slowMult = opponent.slowFieldTimer > 0 ? 0.52 : 1.0;
+                const giantMult = this.giantTimer > 0 ? 1.15 : 1.0;
+                const boostSpeedMult = this.boostTimer > 0 ? 1.38 : 1.0;
+                const boostJumpMult = this.boostTimer > 0 ? 1.28 : 1.0;
+                const effectiveSpeed = this.speed * slowMult * giantMult * boostSpeedMult;
+                const effectiveJump = this.jumpForce * (opponent.slowFieldTimer > 0 ? 0.78 : 1.0) * (this.giantTimer > 0 ? 1.12 : 1.0) * boostJumpMult;
+
+                if (this.isDiving) {
+                    this.diveTimer--;
+                    this.vx = this.diveDir * 10.5;
+                    if (this.diveTimer <= 0) { this.isDiving = false; this.vx = 0; }
+                } else {
+                    if (moveLeft && !moveRight) this.vx = -effectiveSpeed;
+                    else if (moveRight && !moveLeft) this.vx = effectiveSpeed;
+                    else this.vx = 0;
+
+                    if (opponent.windTimer > 0) this.vx += (this.id === 1 ? -1 : 1) * 2.4;
+                    if (opponent.blackHoleTimer > 0) this.vx += (opponent.blackHoleX > this.x ? 1 : -1) * 2.2;
+
+                    if (jump && this.isGrounded) { this.vy = effectiveJump; this.isGrounded = false; sfx.playJump(); }
+
+                    if (actionJustPressed && this.spikeCooldown === 0) {
+                        if (!this.isGrounded) {
+                            this.spikeFlash = 14; this.spikeCooldown = 22;
+                        } else if (moveLeft || moveRight) {
+                            this.isDiving = true; this.diveTimer = 16; this.diveDir = moveRight ? 1 : -1;
+                            this.vy = -4.5; this.isGrounded = false; this.spikeCooldown = 28; sfx.playDive();
+                        }
+                    }
+                }
+
+                this.vy += GRAVITY; this.x += this.vx; this.y += this.vy;
+
+                if (this.y >= GROUND_Y - this.radius) {
+                    this.y = GROUND_Y - this.radius; this.vy = 0; this.isGrounded = true;
+                    const trampX = this.id === 1 ? NET_X * 0.5 : NET_X * 1.5;
+                    if (this.trampolineTimer > 0 && Math.abs(this.x - trampX) < 52) {
+                        this.vy = -17.5; this.isGrounded = false; sfx.playJump();
+                        game.spawnParticles(this.x, GROUND_Y, '#ec4899', 12);
+                    }
+                }
+
+                const minX = this.id === 1 ? this.radius + 8 : NET_X + NET_WIDTH / 2 + this.radius + 4;
+                const maxX = this.id === 1 ? NET_X - NET_WIDTH / 2 - this.radius - 4 : GAME_WIDTH - this.radius - 8;
+                this.x = Math.max(minX, Math.min(maxX, this.x));
+
+                this.handleBallCollision(ball, { left: moveLeft, right: moveRight, up, down, action });
+            }
+            handleBallCollision(ball, dirs) {
+                const dx = ball.x - this.x, dy = ball.y - this.y, dist = Math.hypot(dx, dy);
+                const minDist = this.radius + ball.radius;
+
+                if (dist < minDist) {
+                    const nx = dist === 0 ? 0 : dx / dist, ny = dist === 0 ? -1 : dy / dist;
+                    ball.x = this.x + nx * (minDist + 1);
+                    ball.y = this.y + ny * (minDist + 1);
+                    ball.magnetHoldTimer = 0;
+
+                    if (ball.shotEffect === 'ice' && ball.spikeOwner !== this.id) {
+                        this.frozenTimer = 96; ball.shotEffect = null; ball.isSpiked = false;
+                        ball.vx = (this.id === 1 ? 1 : -1) * 6.5; ball.vy = -9.5;
+                        sfx.playHit(); game.spawnParticles(this.x, this.y, '#7dd3fc', 22);
+                        return;
+                    }
+
+                    const forwardDir = this.id === 1 ? 1 : -1;
+                    const giantPower = (this.giantTimer > 0 ? 1.2 : 1.0) * (this.goldFeverTimer > 0 ? 1.15 : 1.0);
+
+                    if (this.pendingShotType) {
+                        const effect = this.pendingShotType;
+                        this.pendingShotType = null;
+                        ball.shotEffect = effect; ball.isSpiked = true; ball.spikeOwner = this.id;
+
+                        if (effect === 'fire') { ball.vx = forwardDir * 17.5; ball.vy = 3.2; }
+                        else if (effect === 'ice') { ball.vx = forwardDir * 15.2; ball.vy = 4.2; }
+                        else if (effect === 'ghost') { ball.vx = forwardDir * 12.8; ball.vy = -3.5; }
+                        else if (effect === 'boomerang') { ball.vx = forwardDir * 16.5; ball.vy = -6.5; ball.boomerangTimer = 26; }
+                        else if (effect === 'miniball') { ball.vx = forwardDir * 18.0; ball.vy = 2.5; ball.radius = BALL_RADIUS * 0.52; }
+                        else if (effect === 'zigzag') { ball.vx = forwardDir * 14.5; ball.vy = -4.0; ball.zigzagTimer = 0; }
+
+                        sfx.playSpike();
+                        game.triggerSpikeEffect(ball.x, ball.y, this.skin.bodyColor);
+                        return;
+                    }
+
+                    const isSpike = !this.isGrounded && (dirs.action || this.spikeFlash > 0);
+                    if (isSpike) {
+                        let targetVx = forwardDir * 13.8 * giantPower, targetVy = 5.2;
+                        if (dirs.up) { targetVy = -4.2; targetVx = forwardDir * 14.8 * giantPower; }
+                        else if (dirs.down) { targetVy = 10.2; targetVx = forwardDir * 11.8 * giantPower; }
+
+                        ball.vx = targetVx; ball.vy = targetVy;
+                        ball.isSpiked = true; ball.shotEffect = null; ball.spikeOwner = this.id; this.spikeFlash = 0;
+                        sfx.playSpike();
+                        game.triggerSpikeEffect(ball.x, ball.y, this.skin.bodyColor);
+                    } else {
+                        ball.isSpiked = false; ball.shotEffect = null;
+                        const hitPower = 11.2 * giantPower;
+                        const rawVx = nx * hitPower + this.vx * 0.45;
+                        const minForwardSpeed = 6.8;
+                        ball.vx = forwardDir === 1 ? Math.max(minForwardSpeed, rawVx) : Math.min(-minForwardSpeed, rawVx);
+                        ball.vy = Math.min(-7.5, ny * hitPower - 2.5);
+                        if (ball.vy > -6.8) ball.vy = -8.6;
+                        sfx.playHit();
+                        game.spawnParticles(ball.x, ball.y, '#ffffff', 8);
+                    }
+                }
+            }
+            computeAI(ball, difficulty) {
+                const cmd = { left: false, right: false, jump: false, up: false, down: false, action: false, skill: false };
+                const config = {
+                    easy:   { reaction: 24, error: 68, speedMult: 0.62, jumpProb: 0.35, spikeProb: 0.15, skillProb: 0.0 },
+                    normal: { reaction: 14, error: 36, speedMult: 0.78, jumpProb: 0.65, spikeProb: 0.45, skillProb: 0.008 },
+                    hard:   { reaction: 2,  error: 6,  speedMult: 1.06, jumpProb: 0.96, spikeProb: 0.92, skillProb: 0.025 }
+                }[difficulty] || { reaction: 14, error: 36, speedMult: 0.78, jumpProb: 0.65, spikeProb: 0.45, skillProb: 0.008 };
+
+                this.speed = this.baseSpeed * config.speedMult;
+                this.aiReactionTimer = (this.aiReactionTimer || 0) + 1;
+
+                if (this.aiReactionTimer >= config.reaction) {
+                    this.aiReactionTimer = 0;
+                    this.aiErrorOffset = (Math.random() - 0.5) * config.error;
+
+                    if (ball.x > NET_X - 30 || ball.vx > 0) {
+                        let predictedX = ball.x;
+                        if (difficulty === 'hard') {
+                            let simX = ball.x, simY = ball.y, simVx = ball.vx, simVy = ball.vy;
+                            for (let step = 0; step < 45; step++) {
+                                simVy += BALL_GRAVITY; simX += simVx; simY += simVy;
+                                if (simX > GAME_WIDTH - BALL_RADIUS) { simX = GAME_WIDTH - BALL_RADIUS; simVx = -Math.abs(simVx) * 0.85; }
+                                if (simY >= GROUND_Y - 65) break;
+                            }
+                            predictedX = simX;
+                        } else {
+                            const timeToReach = Math.max(1, (GROUND_Y - 80 - ball.y) / Math.max(2, ball.vy + 4));
+                            predictedX = ball.x + ball.vx * Math.min(20, timeToReach);
+                        }
+                        predictedX = Math.max(NET_X + 42, Math.min(GAME_WIDTH - 38, predictedX));
+                        this.aiTargetX = predictedX + this.aiErrorOffset;
+                    } else {
+                        this.aiTargetX = GAME_WIDTH * 0.74;
+                    }
+                }
+
+                if (this.x < (this.aiTargetX || GAME_WIDTH * 0.74) - 10) cmd.right = true;
+                else if (this.x > (this.aiTargetX || GAME_WIDTH * 0.74) + 10) cmd.left = true;
+
+                if (this.skillCooldown === 0 && config.skillProb > 0 && ball.x > NET_X + 20 && Math.random() < config.skillProb) {
+                    cmd.skill = true;
+                }
+
+                const distToBallX = Math.abs(ball.x - this.x), distToBallY = this.y - ball.y;
+                if (ball.x > NET_X + 10 && distToBallX < 72 && distToBallY > 30 && distToBallY < 160 && this.isGrounded && Math.random() < config.jumpProb) {
+                    cmd.jump = true;
+                }
+                if (!this.isGrounded && distToBallX < 65 && Math.abs(ball.y - this.y) < 65 && Math.random() < config.spikeProb) {
+                    cmd.action = true;
+                    if (ball.x < NET_X + 130) cmd.down = true;
+                }
+                return cmd;
+            }
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                if (this.spikeFlash > 0) {
+                    ctx.beginPath(); ctx.arc(0, 0, this.radius + 10, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'; ctx.fill();
+                }
+                if (this.pendingShotType) {
+                    const auraMap = {
+                        ice: 'rgba(56, 189, 248, 0.45)', fire: 'rgba(249, 115, 22, 0.45)',
+                        ghost: 'rgba(129, 140, 248, 0.45)', boomerang: 'rgba(16, 185, 129, 0.45)',
+                        miniball: 'rgba(20, 184, 166, 0.45)', zigzag: 'rgba(234, 179, 8, 0.45)'
+                    };
+                    ctx.beginPath(); ctx.arc(0, 0, this.radius + 12 + Math.sin(Date.now() * 0.02) * 3, 0, Math.PI * 2);
+                    ctx.fillStyle = auraMap[this.pendingShotType] || 'rgba(255, 255, 255, 0.4)'; ctx.fill();
+                }
+                if (this.goldFeverTimer > 0) {
+                    ctx.beginPath(); ctx.arc(0, 0, this.radius + 14 + Math.sin(Date.now() * 0.03) * 3, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(251, 191, 36, 0.4)'; ctx.fill();
+                }
+
+                renderMascotSkin(ctx, this.skin, this.radius, this.id === 1 ? 1 : -1, this.isDiving, this.diveDir, false);
+
+                if (this.frozenTimer > 0) {
+                    ctx.fillStyle = 'rgba(125, 211, 252, 0.65)'; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.roundRect(-this.radius - 6, -this.radius - 10, (this.radius + 6) * 2, (this.radius + 8) * 2, 10);
+                    ctx.fill(); ctx.stroke();
+                }
+                if (this.stunTimer > 0) {
+                    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(0, -this.radius - 14, 12, 0, Math.PI * 2); ctx.stroke();
+                }
+                if (this.confuseTimer > 0) {
+                    ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(0, -this.radius - 16, 10, 0, Math.PI * 1.5); ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        class Ball {
+            constructor() { this.radius = BALL_RADIUS; this.trail = []; this.reset(1); }
+            reset(serverId) {
+                this.radius = BALL_RADIUS;
+                this.x = serverId === 1 ? 220 : GAME_WIDTH - 220;
+                this.y = 140; this.vx = 0; this.vy = 0; this.rotation = 0;
+                this.isSpiked = false; this.shotEffect = null; this.spikeOwner = null;
+                this.trail = []; this.frozen = true; this.freezeTimer = 55;
+                this.magnetHoldTimer = 0; this.boomerangTimer = 0; this.zigzagTimer = 0;
+            }
+            update(players) {
+                const [p1, p2] = players;
+                if (p1.timeStopTimer > 0 || p2.timeStopTimer > 0) return null;
+
+                if (this.frozen) {
+                    this.freezeTimer--;
+                    this.y = 140 + Math.sin(Date.now() * 0.008) * 6;
+                    if (this.freezeTimer <= 0) this.frozen = false;
+                    return null;
+                }
+                if (this.magnetHoldTimer > 0) {
+                    this.magnetHoldTimer--;
+                    this.vy = Math.sin(Date.now() * 0.02) * 0.5;
+                    return null;
+                }
+
+                this.trail.push({ x: this.x, y: this.y, isSpiked: this.isSpiked, effect: this.shotEffect });
+                if (this.trail.length > (this.isSpiked ? 12 : 6)) this.trail.shift();
+
+                this.vy += this.shotEffect === 'fire' ? 0.08 : BALL_GRAVITY;
+                if (this.shotEffect === 'ghost') this.vy += Math.sin(Date.now() * 0.025) * 0.85;
+                if (this.shotEffect === 'boomerang') {
+                    if (this.boomerangTimer > 0) this.boomerangTimer--;
+                    else { this.vy += 0.65; this.vx *= 0.92; }
+                }
+                if (this.shotEffect === 'zigzag') {
+                    this.zigzagTimer++;
+                    if (this.zigzagTimer % 12 === 0) {
+                        this.vy = this.vy > 0 ? -9.5 : 10.5;
+                        game.spawnParticles(this.x, this.y, '#eab308', 6);
+                    }
+                }
+                if (this.shotEffect !== 'miniball' && this.radius !== BALL_RADIUS) this.radius = BALL_RADIUS;
+
+                if (p1.mirrorTimer > 0 && this.vx < 0 && Math.abs(this.x - (NET_X - 45)) < this.radius + 10 && this.y > GROUND_Y - 170) {
+                    this.vx = Math.abs(this.vx) * 1.15; this.vy = -5.5; this.spikeOwner = 1;
+                    sfx.playSpike(); game.spawnParticles(this.x, this.y, '#38bdf8', 16);
+                }
+                if (p2.mirrorTimer > 0 && this.vx > 0 && Math.abs(this.x - (NET_X + 45)) < this.radius + 10 && this.y > GROUND_Y - 170) {
+                    this.vx = -Math.abs(this.vx) * 1.15; this.vy = -5.5; this.spikeOwner = 2;
+                    sfx.playSpike(); game.spawnParticles(this.x, this.y, '#38bdf8', 16);
+                }
+
+                if (p1.windTimer > 0 && this.x > NET_X) { this.vx += 0.25; this.vy -= 0.15; }
+                if (p2.windTimer > 0 && this.x < NET_X) { this.vx -= 0.25; this.vy -= 0.15; }
+                if (p1.blackHoleTimer > 0 && this.x > NET_X) { this.vx += Math.sign(p1.blackHoleX - this.x) * 0.45; this.vy += 0.35; }
+                if (p2.blackHoleTimer > 0 && this.x < NET_X) { this.vx += Math.sign(p2.blackHoleX - this.x) * 0.45; this.vy += 0.35; }
+
+                const maxSpeed = 20, currentSpeed = Math.hypot(this.vx, this.vy);
+                if (currentSpeed > maxSpeed) { this.vx = (this.vx / currentSpeed) * maxSpeed; this.vy = (this.vy / currentSpeed) * maxSpeed; }
+
+                this.x += this.vx; this.y += this.vy; this.rotation += this.vx * 0.04;
+
+                if (this.x - this.radius < 0) { this.x = this.radius; this.vx = Math.abs(this.vx) * 0.85; sfx.playHit(); }
+                else if (this.x + this.radius > GAME_WIDTH) { this.x = GAME_WIDTH - this.radius; this.vx = -Math.abs(this.vx) * 0.85; sfx.playHit(); }
+                if (this.y - this.radius < 0) { this.y = this.radius; this.vy = Math.abs(this.vy) * 0.75; }
+
+                this.handleNetCollision();
+
+                if (this.y + this.radius >= GROUND_Y) {
+                    const inP1Court = this.x < NET_X;
+                    if (inP1Court && p1.shieldTimer > 0) {
+                        this.y = GROUND_Y - this.radius - 2; this.vy = -12.5; this.vx = 7.5;
+                        this.isSpiked = false; this.shotEffect = null; sfx.playHit();
+                        game.spawnParticles(this.x, GROUND_Y, '#10b981', 16); return null;
+                    }
+                    if (!inP1Court && p2.shieldTimer > 0) {
+                        this.y = GROUND_Y - this.radius - 2; this.vy = -12.5; this.vx = -7.5;
+                        this.isSpiked = false; this.shotEffect = null; sfx.playHit();
+                        game.spawnParticles(this.x, GROUND_Y, '#10b981', 16); return null;
+                    }
+                    this.y = GROUND_Y - this.radius;
+                    return inP1Court ? 2 : 1;
+                }
+                return null;
+            }
+            handleNetCollision() {
+                const netLeft = NET_X - NET_WIDTH / 2, netRight = NET_X + NET_WIDTH / 2;
+                const dx = this.x - NET_X, dy = this.y - NET_TOP_Y, dist = Math.hypot(dx, dy);
+                const capRadius = NET_WIDTH / 2 + 2;
+
+                if (dist < this.radius + capRadius) {
+                    const nx = dx / dist, ny = dy / dist;
+                    this.x = NET_X + nx * (this.radius + capRadius + 1);
+                    this.y = NET_TOP_Y + ny * (this.radius + capRadius + 1);
+                    const dot = this.vx * nx + this.vy * ny;
+                    this.vx = (this.vx - 2 * dot * nx) * 0.8; this.vy = (this.vy - 2 * dot * ny) * 0.8;
+                    this.isSpiked = false; sfx.playHit();
+                    return;
+                }
+                if (this.y > NET_TOP_Y && this.y < GROUND_Y) {
+                    if (this.x + this.radius > netLeft && this.x < NET_X) {
+                        this.x = netLeft - this.radius; this.vx = -Math.abs(this.vx) * 0.75; this.isSpiked = false; sfx.playHit();
+                    } else if (this.x - this.radius < netRight && this.x > NET_X) {
+                        this.x = netRight + this.radius; this.vx = Math.abs(this.vx) * 0.75; this.isSpiked = false; sfx.playHit();
+                    }
+                }
+            }
+            draw(ctx) {
+                const isGhostInEnemyCourt = this.shotEffect === 'ghost' &&
+                    ((this.spikeOwner === 1 && this.x > NET_X) || (this.spikeOwner === 2 && this.x < NET_X));
+
+                this.trail.forEach((pos, idx) => {
+                    const ratio = (idx + 1) / this.trail.length;
+                    ctx.save();
+                    ctx.globalAlpha = (isGhostInEnemyCourt ? 0.12 : 1) * ratio * (pos.isSpiked ? 0.55 : 0.25);
+                    let trailColor = '#ffffff';
+                    if (pos.effect === 'ice') trailColor = '#38bdf8';
+                    else if (pos.effect === 'fire') trailColor = '#f97316';
+                    else if (pos.effect === 'ghost') trailColor = '#818cf8';
+                    else if (pos.effect === 'boomerang') trailColor = '#10b981';
+                    else if (pos.isSpiked) trailColor = '#ef4444';
+                    ctx.fillStyle = trailColor;
+                    ctx.beginPath(); ctx.arc(pos.x, pos.y, this.radius * ratio * 0.9, 0, Math.PI * 2); ctx.fill();
+                    ctx.restore();
+                });
+
+                ctx.save();
+                if (isGhostInEnemyCourt) ctx.globalAlpha = 0.22;
+                ctx.translate(this.x, this.y);
+
+                if (this.isSpiked) {
+                    ctx.beginPath(); ctx.arc(0, 0, this.radius + 7 + Math.sin(Date.now() * 0.05) * 3, 0, Math.PI * 2);
+                    ctx.fillStyle = this.shotEffect === 'ice' ? 'rgba(56, 189, 248, 0.5)' : 'rgba(239, 68, 68, 0.45)';
+                    ctx.fill();
+                }
+
+                ctx.rotate(this.rotation);
+                ctx.fillStyle = this.shotEffect === 'ice' ? '#bae6fd' : '#ffffff';
+                ctx.beginPath(); ctx.arc(0, 0, this.radius, 0, Math.PI * 2); ctx.fill();
+
+                ctx.save(); ctx.clip();
+                ctx.fillStyle = this.shotEffect === 'ice' ? '#0284c7' : '#facc15';
+                ctx.fillRect(-this.radius, -this.radius, this.radius * 2, this.radius * 0.65);
+                ctx.fillStyle = this.shotEffect === 'fire' ? '#dc2626' : '#0284c7';
+                ctx.fillRect(-this.radius, this.radius * 0.35, this.radius * 2, this.radius * 0.65);
+
+                ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.2;
+                ctx.beginPath(); ctx.arc(0, 0, this.radius * 0.75, -0.5, 2.2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(0, 0, this.radius * 0.75, 2.6, 5.4); ctx.stroke();
+                ctx.restore();
+
+                ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.arc(0, 0, this.radius, 0, Math.PI * 2); ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8. 메인 게임 엔진 & Socket.io 온라인 멀티플레이 동기화 컨트롤러
+         * ============================================================================
+         */
+        class VolleyballGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.canvas.width = GAME_WIDTH;
+                this.canvas.height = GAME_HEIGHT;
+
+                this.state = 'MENU';
+                this.prevStateBeforeShop = 'MENU';
+                this.shopTab = 'skills';
+
+                this.mode = '1P'; // '1P' | '2P' | 'ONLINE'
+                this.onlineRole = 1; // 1(방장/Host) | 2(참가자/Guest)
+                this.remoteGuestInput = { left: false, right: false, jump: false, up: false, down: false, action: false, skill: false };
+                this.difficulty = 'normal';
+                this.useDeuce = true;
+
+                this.loadSaveData();
+
+                this.scores = { 1: 0, 2: 0 };
+                this.lastScorer = 1;
+                this.pointTimer = 0;
+                this.shakeTimer = 0;
+                this.particles = [];
+                this.clones = [];
+                this.clouds = [
+                    { x: 140, y: 75, scale: 1.0, speed: 0.25 },
+                    { x: 480, y: 55, scale: 0.75, speed: 0.18 },
+                    { x: 780, y: 90, scale: 1.15, speed: 0.3 }
+                ];
+
+                this.p1 = new Player(1, 220, false);
+                this.p2 = new Player(2, GAME_WIDTH - 220, true);
+                this.ball = new Ball();
+
+                this.syncEquippedLoadout();
+                this.updateCoinUI();
+                this.updateMenuEquipSummary();
+
+                this.keys = {};
+                this.touchInput = { left: false, right: false, jump: false, action: false, skill: false };
+
+                this.fixedStepMs = 1000 / 60;
+                this.lastFrameTime = 0;
+                this.accumulator = 0;
+
+                this.initSocket();
+                this.bindEvents();
+                this.loop = this.loop.bind(this);
+                requestAnimationFrame(this.loop);
+            }
+
+            initSocket() {
+                this.socket = typeof io !== 'undefined' ? io() : null;
+                if (!this.socket) return;
+
+                this.socket.on('connect', () => {
+                    const badge = document.getElementById('server-status-badge');
+                    badge.textContent = '🌐 온라인 연결됨';
+                    badge.className = 'text-[11px] bg-emerald-500/30 border border-emerald-300/50 px-2 py-0.5 rounded-full font-bold';
+                });
+
+                this.socket.on('disconnect', () => {
+                    const badge = document.getElementById('server-status-badge');
+                    badge.textContent = '⚠️ 오프라인';
+                    badge.className = 'text-[11px] bg-rose-500/30 border border-rose-300/50 px-2 py-0.5 rounded-full font-bold';
+                });
+
+                // 방 생성 완료
+                this.socket.on('roomCreated', ({ code, role }) => {
+                    this.onlineRole = role;
+                    document.getElementById('lobby-title').textContent = '상대방 접속 대기 중...';
+                    document.getElementById('lobby-desc').textContent = '아래 4자리 초대 코드를 친구에게 알려주세요!';
+                    document.getElementById('lobby-room-code').textContent = code;
+                    document.getElementById('lobby-code-box').classList.remove('hidden');
+                    document.getElementById('screen-online-lobby').classList.remove('hidden');
+                });
+
+                // 입장 에러 처리
+                this.socket.on('joinError', (msg) => {
+                    document.getElementById('lobby-title').textContent = '입장 실패';
+                    document.getElementById('lobby-desc').textContent = msg;
+                    document.getElementById('lobby-code-box').classList.add('hidden');
+                    document.getElementById('screen-online-lobby').classList.remove('hidden');
+                });
+
+                // 매칭 성사 -> 온라인 경기 시작
+                this.socket.on('matchReady', ({ code, useDeuce, p1, p2 }) => {
+                    document.getElementById('screen-online-lobby').classList.add('hidden');
+                    this.startOnlineMatch(useDeuce, p1, p2);
+                });
+
+                // 1P(방장)가 2P(게스트)의 입력 수신
+                this.socket.on('remoteInput', (input) => {
+                    this.remoteGuestInput = input;
+                });
+
+                // 2P(게스트)가 1P(방장)의 물리 스냅샷 수신
+                this.socket.on('stateUpdated', (snap) => {
+                    if (this.mode !== 'ONLINE' || this.onlineRole !== 2) return;
+                    this.applySnapshot(snap);
+                });
+
+                // 재대결 시작
+                this.socket.on('rematchStarted', () => {
+                    if (this.mode === 'ONLINE') {
+                        this.resetOnlineMatch();
+                    }
+                });
+
+                // 상대방 연결 끊김
+                this.socket.on('opponentLeft', () => {
+                    if (this.mode === 'ONLINE') {
+                        this.goToMenu();
+                        const badge = document.getElementById('server-status-badge');
+                        badge.textContent = '⚠️ 상대방이 나갔습니다';
+                    }
+                });
+            }
+
+            loadSaveData() {
+                try {
+                    const raw = localStorage.getItem('thunder_volleyball_v3');
+                    if (raw) {
+                        const data = JSON.parse(raw);
+                        this.coins = typeof data.coins === 'number' ? data.coins : 150;
+                        this.unlockedSkills = Array.isArray(data.unlockedSkills) ? data.unlockedSkills : ['timestop'];
+                        this.equippedSkills = data.equippedSkills || { 1: 'timestop', 2: 'icesmash' };
+                        this.unlockedSkins = Array.isArray(data.unlockedSkins) ? data.unlockedSkins : ['classic', 'aqua'];
+                        this.equippedSkins = data.equippedSkins || { 1: 'classic', 2: 'aqua' };
+                    } else {
+                        this.coins = 150;
+                        this.unlockedSkills = ['timestop'];
+                        this.equippedSkills = { 1: 'timestop', 2: 'icesmash' };
+                        this.unlockedSkins = ['classic', 'aqua'];
+                        this.equippedSkins = { 1: 'classic', 2: 'aqua' };
+                    }
+                } catch (e) {
+                    this.coins = 150;
+                    this.unlockedSkills = ['timestop'];
+                    this.equippedSkills = { 1: 'timestop', 2: 'icesmash' };
+                    this.unlockedSkins = ['classic', 'aqua'];
+                    this.equippedSkins = { 1: 'classic', 2: 'aqua' };
+                }
+            }
+
+            saveData() {
+                try {
+                    localStorage.setItem('thunder_volleyball_v3', JSON.stringify({
+                        coins: this.coins,
+                        unlockedSkills: this.unlockedSkills,
+                        equippedSkills: this.equippedSkills,
+                        unlockedSkins: this.unlockedSkins,
+                        equippedSkins: this.equippedSkins
+                    }));
+                } catch (e) {}
+            }
+
+            syncEquippedLoadout() {
+                this.p1.equip(this.equippedSkills[1], this.equippedSkins[1]);
+                this.p2.equip(this.equippedSkills[2], this.equippedSkins[2]);
+            }
+
+            addCoins(amount) {
+                this.coins += amount;
+                this.saveData();
+                this.updateCoinUI();
+            }
+
+            updateCoinUI() {
+                document.getElementById('header-coins').textContent = this.coins;
+                document.getElementById('hud-coins').textContent = this.coins;
+                document.getElementById('shop-coins').textContent = this.coins;
+            }
+
+            updateMenuEquipSummary() {
+                const s1 = SKILLS_CATALOG.find(s => s.id === this.equippedSkills[1]) || SKILLS_CATALOG[0];
+                const k1 = SKINS_CATALOG.find(k => k.id === this.equippedSkins[1]) || SKINS_CATALOG[0];
+                document.getElementById('menu-p1-skin').textContent = `${k1.icon} ${k1.name}`;
+                document.getElementById('menu-p1-skill').textContent = `${s1.icon} ${s1.name}`;
+            }
+
+            openShop() {
+                if (this.state === 'SHOP') return;
+                this.prevStateBeforeShop = this.state;
+                this.state = 'SHOP';
+                document.getElementById('screen-shop').classList.remove('hidden');
+                this.renderShopItems();
+            }
+
+            closeShop() {
+                document.getElementById('screen-shop').classList.add('hidden');
+                document.getElementById('shop-feedback').classList.add('hidden');
+                this.state = this.prevStateBeforeShop;
+                this.syncEquippedLoadout();
+                this.updateMenuEquipSummary();
+            }
+
+            switchShopTab(tab) {
+                this.shopTab = tab;
+                const tabSkills = document.getElementById('tab-skills');
+                const tabSkins = document.getElementById('tab-skins');
+                if (tab === 'skills') {
+                    tabSkills.className = 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-yellow-400 text-slate-900 transition';
+                    tabSkins.className = 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black text-slate-300 hover:text-white transition';
+                } else {
+                    tabSkins.className = 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black bg-yellow-400 text-slate-900 transition';
+                    tabSkills.className = 'px-3 py-1 rounded-lg text-xs sm:text-sm font-black text-slate-300 hover:text-white transition';
+                }
+                this.renderShopItems();
+            }
+
+            showShopFeedback(msg, isError = false) {
+                const fb = document.getElementById('shop-feedback');
+                fb.textContent = msg;
+                fb.className = `mt-2 py-1.5 px-3 rounded-lg text-xs font-bold text-center border ${
+                    isError ? 'bg-rose-500/20 border-rose-400 text-rose-200' : 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                }`;
+                fb.classList.remove('hidden');
+            }
+
+            renderShopItems() {
+                const grid = document.getElementById('shop-grid');
+                grid.innerHTML = '';
+
+                if (this.shopTab === 'skills') {
+                    SKILLS_CATALOG.forEach(skill => {
+                        const isUnlocked = this.unlockedSkills.includes(skill.id);
+                        const isP1Equipped = this.equippedSkills[1] === skill.id;
+                        const isP2Equipped = this.equippedSkills[2] === skill.id;
+
+                        const card = document.createElement('div');
+                        card.className = `rounded-2xl p-3 border-2 flex flex-col justify-between transition ${
+                            isP1Equipped ? 'bg-slate-800/95 border-yellow-400 shadow-lg' : 'bg-slate-800/80 border-white/15'
+                        }`;
+
+                        const actionHtml = !isUnlocked
+                            ? `<button data-buy-skill="${skill.id}" class="w-full py-2 rounded-xl font-black text-xs bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 shadow">🪙 ${skill.price} 코인으로 구매</button>`
+                            : `<div class="grid grid-cols-2 gap-1.5">
+                                <button data-equip-skill-p1="${skill.id}" class="py-1.5 rounded-lg font-bold text-xs ${isP1Equipped ? 'bg-yellow-400 text-slate-900' : 'bg-slate-700 text-white'}">${isP1Equipped ? '✔ 내 스킬 장착됨' : '내 스킬 장착'}</button>
+                                <button data-equip-skill-p2="${skill.id}" class="py-1.5 rounded-lg font-bold text-xs ${isP2Equipped ? 'bg-sky-400 text-slate-900' : 'bg-slate-700 text-white'}">${isP2Equipped ? '✔ 2P 로컬 장착' : '2P 로컬 장착'}</button>
+                               </div>`;
+
+                        card.innerHTML = `
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-xl">${skill.icon}</span>
+                                        <span class="arcade-font text-base sm:text-lg text-white">${skill.name}</span>
+                                    </div>
+                                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isUnlocked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                                        ${isUnlocked ? '보유중' : `${skill.price} 🪙`}
+                                    </span>
+                                </div>
+                                <p class="text-[11px] text-slate-300 leading-relaxed mb-2.5">${skill.desc}</p>
+                            </div>
+                            <div>${actionHtml}</div>
+                        `;
+                        grid.appendChild(card);
+                    });
+                } else {
+                    SKINS_CATALOG.forEach(skin => {
+                        const isUnlocked = this.unlockedSkins.includes(skin.id);
+                        const isP1Equipped = this.equippedSkins[1] === skin.id;
+                        const isP2Equipped = this.equippedSkins[2] === skin.id;
+
+                        const card = document.createElement('div');
+                        card.className = `rounded-2xl p-3 border-2 flex flex-col justify-between transition ${
+                            isP1Equipped ? 'bg-slate-800/95 border-yellow-400 shadow-lg' : 'bg-slate-800/80 border-white/15'
+                        }`;
+
+                        const actionHtml = !isUnlocked
+                            ? `<button data-buy-skin="${skin.id}" class="w-full py-2 rounded-xl font-black text-xs bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 shadow">🪙 ${skin.price} 코인으로 구매</button>`
+                            : `<div class="grid grid-cols-2 gap-1.5">
+                                <button data-equip-skin-p1="${skin.id}" class="py-1.5 rounded-lg font-bold text-xs ${isP1Equipped ? 'bg-yellow-400 text-slate-900' : 'bg-slate-700 text-white'}">${isP1Equipped ? '✔ 내 스킨 착용' : '내 스킨 착용'}</button>
+                                <button data-equip-skin-p2="${skin.id}" class="py-1.5 rounded-lg font-bold text-xs ${isP2Equipped ? 'bg-sky-400 text-slate-900' : 'bg-slate-700 text-white'}">${isP2Equipped ? '✔ 2P 로컬 착용' : '2P 로컬 착용'}</button>
+                               </div>`;
+
+                        card.innerHTML = `
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-lg">${skin.icon}</span>
+                                        <span class="arcade-font text-base text-white">${skin.name}</span>
+                                    </div>
+                                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isUnlocked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                                        ${isUnlocked ? '보유중' : `${skin.price} 🪙`}
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-2.5 mb-2.5 bg-slate-900/60 p-2 rounded-xl">
+                                    <canvas data-skin-preview="${skin.id}" width="64" height="64" class="w-12 h-12 rounded-lg bg-sky-500/20 shrink-0"></canvas>
+                                    <p class="text-[11px] text-slate-300 leading-snug">${skin.desc}</p>
+                                </div>
+                            </div>
+                            <div>${actionHtml}</div>
+                        `;
+                        grid.appendChild(card);
+
+                        const previewCanvas = card.querySelector(`canvas[data-skin-preview="${skin.id}"]`);
+                        if (previewCanvas) {
+                            const pCtx = previewCanvas.getContext('2d');
+                            pCtx.clearRect(0, 0, 64, 64);
+                            pCtx.save(); pCtx.translate(32, 38);
+                            renderMascotSkin(pCtx, skin, 18, 1, false, 0, false);
+                            pCtx.restore();
+                        }
+                    });
+                }
+
+                grid.querySelectorAll('[data-buy-skill]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const skill = SKILLS_CATALOG.find(s => s.id === btn.dataset.buySkill);
+                        if (!skill || this.coins < skill.price) {
+                            this.showShopFeedback(`코인이 부족합니다!`, true); return;
+                        }
+                        this.coins -= skill.price; this.unlockedSkills.push(skill.id); this.equippedSkills[1] = skill.id;
+                        this.saveData(); this.updateCoinUI(); sfx.playCoin();
+                        this.showShopFeedback(`🎉 [${skill.name}] 구매 및 장착 완료!`); this.renderShopItems();
+                    });
+                });
+                grid.querySelectorAll('[data-equip-skill-p1]').forEach(btn => btn.addEventListener('click', () => {
+                    this.equippedSkills[1] = btn.dataset.equipSkillP1; this.saveData(); sfx.playHit(); this.renderShopItems();
+                }));
+                grid.querySelectorAll('[data-equip-skill-p2]').forEach(btn => btn.addEventListener('click', () => {
+                    this.equippedSkills[2] = btn.dataset.equipSkillP2; this.saveData(); sfx.playHit(); this.renderShopItems();
+                }));
+                grid.querySelectorAll('[data-buy-skin]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const skin = SKINS_CATALOG.find(s => s.id === btn.dataset.buySkin);
+                        if (!skin || this.coins < skin.price) {
+                            this.showShopFeedback(`코인이 부족합니다!`, true); return;
+                        }
+                        this.coins -= skin.price; this.unlockedSkins.push(skin.id); this.equippedSkins[1] = skin.id;
+                        this.saveData(); this.updateCoinUI(); sfx.playCoin();
+                        this.showShopFeedback(`✨ [${skin.name}] 스킨 구매 및 착용 완료!`); this.renderShopItems();
+                    });
+                });
+                grid.querySelectorAll('[data-equip-skin-p1]').forEach(btn => btn.addEventListener('click', () => {
+                    this.equippedSkins[1] = btn.dataset.equipSkinP1; this.saveData(); sfx.playHit(); this.renderShopItems();
+                }));
+                grid.querySelectorAll('[data-equip-skin-p2]').forEach(btn => btn.addEventListener('click', () => {
+                    this.equippedSkins[2] = btn.dataset.equipSkinP2; this.saveData(); sfx.playHit(); this.renderShopItems();
+                }));
+            }
+
+            bindEvents() {
+                window.addEventListener('keydown', (e) => {
+                    this.keys[e.code] = true;
+                    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+                    if (e.code === 'Escape') {
+                        if (this.state === 'SHOP') this.closeShop();
+                        else if (this.mode !== 'ONLINE' && (this.state === 'PLAYING' || this.state === 'PAUSED')) this.togglePause();
+                    }
+                });
+                window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+
+                document.querySelectorAll('.diff-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('.diff-btn').forEach(b => {
+                            b.className = 'diff-btn py-1 rounded-lg text-[11px] font-bold border transition bg-slate-100 text-slate-600 border-slate-200';
+                        });
+                        btn.className = 'diff-btn py-1 rounded-lg text-[11px] font-bold border transition bg-amber-400 text-slate-900 border-amber-500 shadow-sm';
+                        this.difficulty = btn.dataset.diff;
+                    });
+                });
+
+                document.getElementById('btn-start-1p').addEventListener('click', () => { sfx.init(); this.startGame('1P'); });
+                document.getElementById('btn-start-2p').addEventListener('click', () => { sfx.init(); this.startGame('2P'); });
+
+                // 온라인 방 만들기 & 입장하기 버튼
+                document.getElementById('btn-create-online').addEventListener('click', () => {
+                    sfx.init();
+                    if (!this.socket) return;
+                    this.socket.emit('createRoom', {
+                        skinId: this.equippedSkins[1],
+                        skillId: this.equippedSkills[1],
+                        useDeuce: document.getElementById('chk-deuce').checked
+                    });
+                });
+
+                document.getElementById('btn-join-online').addEventListener('click', () => {
+                    sfx.init();
+                    if (!this.socket) return;
+                    const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+                    if (code.length < 4) return;
+                    this.onlineRole = 2;
+                    this.socket.emit('joinRoom', {
+                        code,
+                        skinId: this.equippedSkins[1],
+                        skillId: this.equippedSkills[1]
+                    });
+                });
+
+                document.getElementById('btn-cancel-online').addEventListener('click', () => {
+                    document.getElementById('screen-online-lobby').classList.add('hidden');
+                });
+
+                document.getElementById('btn-open-shop').addEventListener('click', () => { sfx.init(); this.openShop(); });
+                document.getElementById('btn-menu-shop').addEventListener('click', () => { sfx.init(); this.openShop(); });
+                document.getElementById('btn-gameover-shop').addEventListener('click', () => { sfx.init(); this.openShop(); });
+                document.getElementById('btn-close-shop').addEventListener('click', () => this.closeShop());
+                document.getElementById('tab-skills').addEventListener('click', () => this.switchShopTab('skills'));
+                document.getElementById('tab-skins').addEventListener('click', () => this.switchShopTab('skins'));
+
+                document.getElementById('btn-sound').addEventListener('click', () => {
+                    const isOn = sfx.toggle();
+                    document.getElementById('sound-icon').textContent = isOn ? '🔊' : '🔇';
+                    document.getElementById('sound-text').textContent = isOn ? '효과음' : '음소거';
+                });
+
+                const wrapper = document.getElementById('canvas-wrapper');
+                const exitFsBtn = document.getElementById('btn-exit-fullscreen');
+                document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                    if (!document.fullscreenElement) {
+                        (wrapper.requestFullscreen || wrapper.webkitRequestFullscreen).call(wrapper);
+                    } else {
+                        document.exitFullscreen();
+                    }
+                });
+                exitFsBtn.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); });
+                document.addEventListener('fullscreenchange', () => {
+                    exitFsBtn.classList.toggle('hidden', !document.fullscreenElement);
+                });
+
+                document.getElementById('btn-pause').addEventListener('click', () => this.togglePause());
+                document.getElementById('btn-resume').addEventListener('click', () => this.togglePause());
+                document.getElementById('btn-quit').addEventListener('click', () => this.goToMenu());
+                document.getElementById('btn-home').addEventListener('click', () => this.goToMenu());
+                document.getElementById('btn-rematch').addEventListener('click', () => {
+                    if (this.mode === 'ONLINE' && this.socket) {
+                        this.socket.emit('requestRematch');
+                    } else {
+                        this.startGame(this.mode);
+                    }
+                });
+
+                const bindTouch = (id, key) => {
+                    const el = document.getElementById(id);
+                    el.addEventListener('touchstart', (e) => { e.preventDefault(); sfx.init(); this.touchInput[key] = true; });
+                    el.addEventListener('touchend', (e) => { e.preventDefault(); this.touchInput[key] = false; });
+                };
+                bindTouch('touch-left', 'left');
+                bindTouch('touch-right', 'right');
+                bindTouch('touch-jump', 'jump');
+                bindTouch('touch-spike', 'action');
+                bindTouch('touch-skill', 'skill');
+            }
+
+            startOnlineMatch(useDeuce, p1Loadout, p2Loadout) {
+                this.mode = 'ONLINE';
+                this.useDeuce = useDeuce;
+                this.p2.isAI = false;
+                this.p1.equip(p1Loadout.skillId, p1Loadout.skinId);
+                this.p2.equip(p2Loadout.skillId, p2Loadout.skinId);
+                this.resetOnlineMatch();
+            }
+
+            resetOnlineMatch() {
+                this.scores = { 1: 0, 2: 0 };
+                this.lastScorer = 1;
+                this.particles = [];
+                this.clones = [];
+                this.p1.reset();
+                this.p2.reset();
+                this.p1.skillCooldown = 0;
+                this.p2.skillCooldown = 0;
+                this.ball.reset(1);
+
+                document.getElementById('p1-label').textContent = `1P (${this.p1.skin.name})`;
+                document.getElementById('p2-label').textContent = `2P (${this.p2.skin.name})`;
+                document.getElementById('match-info-text').textContent = '🌐 온라인 실시간 대전';
+
+                const s1 = SKILLS_CATALOG.find(s => s.id === this.p1.skillId);
+                const s2 = SKILLS_CATALOG.find(s => s.id === this.p2.skillId);
+                document.getElementById('p1-skill-icon').textContent = s1 ? s1.icon : '⚡';
+                document.getElementById('p2-skill-icon').textContent = s2 ? s2.icon : '❄️';
+
+                this.updateScoreHUD();
+                this.updateSkillHUD();
+
+                document.getElementById('screen-menu').classList.add('hidden');
+                document.getElementById('screen-gameover').classList.add('hidden');
+                document.getElementById('screen-pause').classList.add('hidden');
+                document.getElementById('point-banner').classList.add('hidden');
+                document.getElementById('hud-scoreboard').classList.remove('hidden');
+                document.getElementById('btn-pause').classList.add('hidden');
+
+                this.state = 'PLAYING';
+            }
+
+            startGame(mode) {
+                this.mode = mode;
+                this.useDeuce = document.getElementById('chk-deuce').checked;
+                this.scores = { 1: 0, 2: 0 };
+                this.lastScorer = 1;
+                this.particles = [];
+                this.clones = [];
+
+                this.p2.isAI = (mode === '1P');
+                this.syncEquippedLoadout();
+
+                if (mode === '1P' && this.difficulty === 'hard') {
+                    const randomSkill = SKILLS_CATALOG[Math.floor(Math.random() * SKILLS_CATALOG.length)];
+                    const randomSkin = SKINS_CATALOG[Math.floor(Math.random() * SKINS_CATALOG.length)];
+                    this.p2.equip(randomSkill.id, randomSkin.id);
+                }
+
+                this.p1.reset();
+                this.p2.reset();
+                this.p1.skillCooldown = 0;
+                this.p2.skillCooldown = 0;
+                this.ball.reset(1);
+
+                const diffTextMap = { easy: '쉬움', normal: '보통', hard: '어려움' };
+                document.getElementById('p1-label').textContent = `1P (${this.p1.skin.name})`;
+                document.getElementById('p2-label').textContent = mode === '1P'
+                    ? `CPU (${diffTextMap[this.difficulty]})`
+                    : `2P (${this.p2.skin.name})`;
+                document.getElementById('match-info-text').textContent = this.useDeuce ? '15점 선승제 (듀스)' : '15점 선승제';
+
+                const s1 = SKILLS_CATALOG.find(s => s.id === this.p1.skillId);
+                const s2 = SKILLS_CATALOG.find(s => s.id === this.p2.skillId);
+                document.getElementById('p1-skill-icon').textContent = s1 ? s1.icon : '⚡';
+                document.getElementById('p2-skill-icon').textContent = s2 ? s2.icon : '❄️';
+
+                this.updateScoreHUD();
+                this.updateSkillHUD();
+
+                document.getElementById('screen-menu').classList.add('hidden');
+                document.getElementById('screen-gameover').classList.add('hidden');
+                document.getElementById('screen-pause').classList.add('hidden');
+                document.getElementById('point-banner').classList.add('hidden');
+                document.getElementById('hud-scoreboard').classList.remove('hidden');
+                document.getElementById('btn-pause').classList.remove('hidden');
+
+                this.state = 'PLAYING';
+            }
+
+            goToMenu() {
+                this.state = 'MENU';
+                this.mode = '1P';
+                this.updateMenuEquipSummary();
+                document.getElementById('screen-menu').classList.remove('hidden');
+                document.getElementById('screen-pause').classList.add('hidden');
+                document.getElementById('screen-gameover').classList.add('hidden');
+                document.getElementById('hud-scoreboard').classList.add('hidden');
+                document.getElementById('btn-pause').classList.add('hidden');
+                document.getElementById('point-banner').classList.add('hidden');
+            }
+
+            togglePause() {
+                if (this.mode === 'ONLINE') return;
+                if (this.state === 'PLAYING') {
+                    this.state = 'PAUSED';
+                    document.getElementById('screen-pause').classList.remove('hidden');
+                } else if (this.state === 'PAUSED') {
+                    this.state = 'PLAYING';
+                    document.getElementById('screen-pause').classList.add('hidden');
+                }
+            }
+
+            getLocalUnifiedInput() {
+                return {
+                    left: !!this.keys['KeyA'] || !!this.keys['ArrowLeft'] || this.touchInput.left,
+                    right: !!this.keys['KeyD'] || !!this.keys['ArrowRight'] || this.touchInput.right,
+                    jump: !!this.keys['KeyW'] || !!this.keys['ArrowUp'] || this.touchInput.jump,
+                    up: !!this.keys['KeyW'] || !!this.keys['ArrowUp'],
+                    down: !!this.keys['KeyS'] || !!this.keys['ArrowDown'],
+                    action: !!this.keys['Space'] || !!this.keys['Enter'] || !!this.keys['ShiftLeft'] || this.touchInput.action,
+                    skill: !!this.keys['KeyQ'] || !!this.keys['KeyE'] || !!this.keys['Slash'] || this.touchInput.skill
+                };
+            }
+
+            getInputs() {
+                if (this.mode === 'ONLINE') {
+                    const myInput = this.getLocalUnifiedInput();
+                    if (this.onlineRole === 1) {
+                        return { p1Input: myInput, p2Input: this.remoteGuestInput };
+                    } else {
+                        if (this.socket) this.socket.emit('guestInput', myInput);
+                        return { p1Input: {}, p2Input: myInput };
+                    }
+                }
+
+                const p1Input = {
+                    left: !!this.keys['KeyA'] || this.touchInput.left,
+                    right: !!this.keys['KeyD'] || this.touchInput.right,
+                    jump: !!this.keys['KeyW'] || this.touchInput.jump,
+                    up: !!this.keys['KeyW'],
+                    down: !!this.keys['KeyS'],
+                    action: !!this.keys['Space'] || !!this.keys['ShiftLeft'] || this.touchInput.action,
+                    skill: !!this.keys['KeyQ'] || !!this.keys['KeyE'] || this.touchInput.skill
+                };
+
+                const p2Input = {
+                    left: !!this.keys['ArrowLeft'],
+                    right: !!this.keys['ArrowRight'],
+                    jump: !!this.keys['ArrowUp'],
+                    up: !!this.keys['ArrowUp'],
+                    down: !!this.keys['ArrowDown'],
+                    action: !!this.keys['Enter'] || !!this.keys['KeyM'],
+                    skill: !!this.keys['Slash'] || !!this.keys['Period'] || !!this.keys['ShiftRight']
+                };
+
+                return { p1Input, p2Input };
+            }
+
+            createSnapshot() {
+                const packPlayer = (p) => ({
+                    x: p.x, y: p.y, radius: p.radius, isDiving: p.isDiving, diveDir: p.diveDir,
+                    spikeFlash: p.spikeFlash, skillCooldown: p.skillCooldown,
+                    frozenTimer: p.frozenTimer, stunTimer: p.stunTimer, timeStopTimer: p.timeStopTimer,
+                    giantTimer: p.giantTimer, shieldTimer: p.shieldTimer, windTimer: p.windTimer,
+                    slowFieldTimer: p.slowFieldTimer, netWallTimer: p.netWallTimer,
+                    blackHoleTimer: p.blackHoleTimer, blackHoleX: p.blackHoleX,
+                    boostTimer: p.boostTimer, confuseTimer: p.confuseTimer,
+                    trampolineTimer: p.trampolineTimer, mirrorTimer: p.mirrorTimer,
+                    goldFeverTimer: p.goldFeverTimer, pendingShotType: p.pendingShotType
+                });
+                return {
+                    state: this.state,
+                    scores: this.scores,
+                    netHeight: NET_HEIGHT,
+                    p1: packPlayer(this.p1),
+                    p2: packPlayer(this.p2),
+                    ball: {
+                        x: this.ball.x, y: this.ball.y, radius: this.ball.radius,
+                        rotation: this.ball.rotation, isSpiked: this.ball.isSpiked,
+                        shotEffect: this.ball.shotEffect, spikeOwner: this.ball.spikeOwner
+                    }
+                };
+            }
+
+            applySnapshot(snap) {
+                Object.assign(this.p1, snap.p1);
+                Object.assign(this.p2, snap.p2);
+                Object.assign(this.ball, snap.ball);
+                NET_HEIGHT = snap.netHeight;
+                NET_TOP_Y = GROUND_Y - NET_HEIGHT;
+
+                if (this.scores[1] !== snap.scores[1] || this.scores[2] !== snap.scores[2]) {
+                    this.scores = { ...snap.scores };
+                    this.updateScoreHUD();
+                    sfx.playScore();
+                }
+
+                if (snap.state === 'GAMEOVER' && this.state !== 'GAMEOVER') {
+                    const winner = this.scores[1] > this.scores[2] ? 1 : 2;
+                    this.endMatch(winner);
+                } else {
+                    this.state = snap.state;
+                    document.getElementById('point-banner').classList.toggle('hidden', this.state !== 'POINT_SCORED');
+                }
+                this.updateSkillHUD();
+            }
+
+            spawnClone(owner) {
+                this.clones = this.clones.filter(c => c.id !== owner.id);
+                this.clones.push(new HologramClone(owner));
+            }
+
+            triggerSpikeEffect(x, y, color) {
+                this.shakeTimer = 12;
+                this.spawnParticles(x, y, '#fef08a', 16);
+                this.spawnParticles(x, y, '#ef4444', 12);
+                this.spawnParticles(x, y, color === 'rainbow' ? '#f472b6' : color, 10);
+            }
+
+            spawnParticles(x, y, color, count) {
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2, speed = 2 + Math.random() * 6;
+                    this.particles.push(new Particle(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed - 2, color, 3 + Math.random() * 4, 20 + Math.random() * 15));
+                }
+            }
+
+            updateScoreHUD() {
+                document.getElementById('p1-score').textContent = this.scores[1];
+                document.getElementById('p2-score').textContent = this.scores[2];
+                const isDeuce = this.useDeuce && this.scores[1] >= WIN_SCORE - 1 && this.scores[2] >= WIN_SCORE - 1;
+                document.getElementById('deuce-badge').classList.toggle('hidden', !isDeuce);
+            }
+
+            updateSkillHUD() {
+                const s1 = SKILLS_CATALOG.find(s => s.id === this.p1.skillId);
+                const s2 = SKILLS_CATALOG.find(s => s.id === this.p2.skillId);
+
+                const p1Status = document.getElementById('p1-skill-status');
+                if (this.p1.skillCooldown > 0) {
+                    p1Status.textContent = `${s1.name} (${(this.p1.skillCooldown / 60).toFixed(1)}초)`;
+                    p1Status.className = 'text-slate-400';
+                } else {
+                    p1Status.textContent = `${s1.name} 준비됨 [Q/E]`;
+                    p1Status.className = 'text-yellow-300';
+                }
+
+                const p2Status = document.getElementById('p2-skill-status');
+                if (this.p2.skillCooldown > 0) {
+                    p2Status.textContent = `${s2.name} (${(this.p2.skillCooldown / 60).toFixed(1)}초)`;
+                    p2Status.className = 'text-slate-400';
+                } else {
+                    p2Status.textContent = this.mode === '1P' ? `${s2.name} 대기중` : `${s2.name} 준비됨`;
+                    p2Status.className = 'text-sky-300';
+                }
+            }
+
+            checkWinCondition() {
+                const s1 = this.scores[1], s2 = this.scores[2];
+                if (this.useDeuce) {
+                    if (s1 >= WIN_SCORE && s1 - s2 >= 2) return 1;
+                    if (s2 >= WIN_SCORE && s2 - s1 >= 2) return 2;
+                } else {
+                    if (s1 >= WIN_SCORE) return 1;
+                    if (s2 >= WIN_SCORE) return 2;
+                }
+                return null;
+            }
+
+            onPointScored(scorerId) {
+                this.scores[scorerId]++;
+                this.lastScorer = scorerId;
+                this.updateScoreHUD();
+                sfx.playScore();
+
+                let pointCoin = scorerId === 1 ? 10 : 5;
+                if (scorerId === 1 && this.p1.goldFeverTimer > 0) pointCoin += 30;
+                this.addCoins(pointCoin);
+
+                this.spawnParticles(this.ball.x, GROUND_Y, '#fde047', 16);
+
+                const winner = this.checkWinCondition();
+                if (winner) {
+                    this.endMatch(winner);
+                    return;
+                }
+
+                this.state = 'POINT_SCORED';
+                this.pointTimer = 75;
+
+                const banner = document.getElementById('point-banner');
+                const mainText = document.getElementById('point-banner-main');
+                const subText = document.getElementById('point-banner-sub');
+                const coinText = document.getElementById('point-banner-coin');
+
+                const scorerName = scorerId === 1 ? '1P 플레이어' : (this.mode === '1P' ? 'CPU' : '2P 플레이어');
+                mainText.textContent = `${scorerName} 득점!`;
+                subText.textContent = this.ball.isSpiked ? '⚡ THUNDER SPIKE! ⚡' : 'POINT SCORED!';
+                coinText.textContent = `+${pointCoin} 코인 적립! 🪙`;
+                banner.classList.remove('hidden');
+            }
+
+            endMatch(winnerId) {
+                this.state = 'GAMEOVER';
+                sfx.playWin();
+                document.getElementById('btn-pause').classList.add('hidden');
+                document.getElementById('point-banner').classList.add('hidden');
+
+                let bonusCoins = 20;
+                if (this.mode === 'ONLINE') {
+                    bonusCoins = winnerId === this.onlineRole ? 120 : 30;
+                } else if (winnerId === 1) {
+                    if (this.mode === '2P') bonusCoins = 80;
+                    else if (this.difficulty === 'easy') bonusCoins = 50;
+                    else if (this.difficulty === 'normal') bonusCoins = 100;
+                    else if (this.difficulty === 'hard') bonusCoins = 200;
+                }
+                this.addCoins(bonusCoins);
+
+                const winnerName = winnerId === 1 ? '1P 플레이어 승리!' : (this.mode === '1P' ? 'CPU 승리!' : '2P 플레이어 승리!');
+                document.getElementById('winner-title').textContent = winnerName;
+                document.getElementById('final-p1-name').textContent = '1P 플레이어';
+                document.getElementById('final-p2-name').textContent = this.mode === '1P' ? 'CPU' : '2P 플레이어';
+                document.getElementById('final-p1-score').textContent = this.scores[1];
+                document.getElementById('final-p2-score').textContent = this.scores[2];
+                document.getElementById('reward-badge').textContent = `🎉 경기 보상: +${bonusCoins} 코인 획득! (보유: ${this.coins} 🪙)`;
+
+                document.getElementById('screen-gameover').classList.remove('hidden');
+            }
+
+            update() {
+                this.clouds.forEach(c => {
+                    c.x += c.speed;
+                    if (c.x > GAME_WIDTH + 120) c.x = -120;
+                });
+
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    this.particles[i].update();
+                    if (this.particles[i].life <= 0) this.particles.splice(i, 1);
+                }
+                if (this.shakeTimer > 0) this.shakeTimer--;
+
+                // 온라인 2P(게스트)는 입력만 전송하고 물리 연산은 방장(1P) 스냅샷을 따름
+                if (this.mode === 'ONLINE' && this.onlineRole === 2) {
+                    if (this.state === 'PLAYING') this.getInputs();
+                    return;
+                }
+
+                if (this.state === 'PLAYING') {
+                    NET_HEIGHT = (this.p1.netWallTimer > 0 || this.p2.netWallTimer > 0) ? BASE_NET_HEIGHT * 1.95 : BASE_NET_HEIGHT;
+                    NET_TOP_Y = GROUND_Y - NET_HEIGHT;
+
+                    const { p1Input, p2Input } = this.getInputs();
+                    this.p1.update(p1Input, this.ball, this.p2, this.difficulty);
+                    this.p2.update(p2Input, this.ball, this.p1, this.difficulty);
+
+                    for (let i = this.clones.length - 1; i >= 0; i--) {
+                        this.clones[i].update(this.ball);
+                        if (this.clones[i].life <= 0) this.clones.splice(i, 1);
+                    }
+
+                    this.updateSkillHUD();
+
+                    const scorer = this.ball.update([this.p1, this.p2]);
+                    if (scorer) this.onPointScored(scorer);
+                } else if (this.state === 'POINT_SCORED') {
+                    this.pointTimer--;
+                    if (this.pointTimer <= 0) {
+                        document.getElementById('point-banner').classList.add('hidden');
+                        this.p1.reset();
+                        this.p2.reset();
+                        this.clones = [];
+                        this.ball.reset(this.lastScorer);
+                        this.state = 'PLAYING';
+                    }
+                }
+
+                // 온라인 방장(1P)은 매 프레임 상태를 게스트(2P)에게 동기화
+                if (this.mode === 'ONLINE' && this.onlineRole === 1 && this.socket) {
+                    this.socket.emit('syncState', this.createSnapshot());
+                }
+            }
+
+            drawBackground() {
+                const ctx = this.ctx;
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+                skyGrad.addColorStop(0, '#0284c7'); skyGrad.addColorStop(0.55, '#38bdf8'); skyGrad.addColorStop(1, '#bae6fd');
+                ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, GAME_WIDTH, GROUND_Y);
+
+                ctx.save();
+                ctx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+                ctx.beginPath(); ctx.arc(820, 85, 58, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath(); ctx.arc(820, 85, 42, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+
+                this.clouds.forEach(c => {
+                    ctx.save(); ctx.translate(c.x, c.y); ctx.scale(c.scale, c.scale);
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.arc(24, -6, 30, 0, Math.PI * 2); ctx.arc(52, 0, 24, 0, Math.PI * 2); ctx.fill();
+                    ctx.restore();
+                });
+
+                const seaY = GROUND_Y - 68;
+                const seaGrad = ctx.createLinearGradient(0, seaY, 0, GROUND_Y - 25);
+                seaGrad.addColorStop(0, '#0369a1'); seaGrad.addColorStop(1, '#0ea5e9');
+                ctx.fillStyle = seaGrad; ctx.fillRect(0, seaY, GAME_WIDTH, 45);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'; ctx.fillRect(0, seaY + 38, GAME_WIDTH, 4);
+
+                const sandGrad = ctx.createLinearGradient(0, GROUND_Y - 25, 0, GAME_HEIGHT);
+                sandGrad.addColorStop(0, '#fde047'); sandGrad.addColorStop(0.25, '#facc15'); sandGrad.addColorStop(1, '#eab308');
+                ctx.fillStyle = sandGrad; ctx.fillRect(0, GROUND_Y - 25, GAME_WIDTH, GAME_HEIGHT - (GROUND_Y - 25));
+
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(24, GROUND_Y - 2, GAME_WIDTH - 48, 6);
+                ctx.fillStyle = '#ef4444'; ctx.fillRect(22, GROUND_Y - 12, 8, 12); ctx.fillRect(GAME_WIDTH - 30, GROUND_Y - 12, 8, 12);
+
+                if (this.p1.shieldTimer > 0) { ctx.fillStyle = 'rgba(16, 185, 129, 0.35)'; ctx.fillRect(24, GROUND_Y - 10, NET_X - 30, 12); }
+                if (this.p2.shieldTimer > 0) { ctx.fillStyle = 'rgba(16, 185, 129, 0.35)'; ctx.fillRect(NET_X + 6, GROUND_Y - 10, NET_X - 30, 12); }
+                if (this.p1.slowFieldTimer > 0) { ctx.fillStyle = 'rgba(6, 182, 212, 0.18)'; ctx.fillRect(NET_X, 60, GAME_WIDTH - NET_X, GROUND_Y - 60); }
+                if (this.p2.slowFieldTimer > 0) { ctx.fillStyle = 'rgba(6, 182, 212, 0.18)'; ctx.fillRect(0, 60, NET_X, GROUND_Y - 60); }
+                if (this.p1.windTimer > 0) { ctx.fillStyle = 'rgba(45, 212, 191, 0.16)'; ctx.fillRect(NET_X, 60, GAME_WIDTH - NET_X, GROUND_Y - 60); }
+                if (this.p2.windTimer > 0) { ctx.fillStyle = 'rgba(45, 212, 191, 0.16)'; ctx.fillRect(0, 60, NET_X, GROUND_Y - 60); }
+
+                const drawBlackHole = (bx) => {
+                    ctx.save(); ctx.translate(bx, GROUND_Y - 12);
+                    const pulse = 1 + Math.sin(Date.now() * 0.02) * 0.12;
+                    ctx.scale(pulse, 0.35 * pulse);
+                    const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, 68);
+                    grad.addColorStop(0, '#090d16'); grad.addColorStop(0.6, '#4f46e5'); grad.addColorStop(1, 'rgba(99, 102, 241, 0)');
+                    ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(0, 0, 68, 0, Math.PI * 2); ctx.fill();
+                    ctx.restore();
+                };
+                if (this.p1.blackHoleTimer > 0) drawBlackHole(this.p1.blackHoleX);
+                if (this.p2.blackHoleTimer > 0) drawBlackHole(this.p2.blackHoleX);
+
+                if (this.p1.trampolineTimer > 0) { ctx.fillStyle = '#ec4899'; ctx.fillRect(NET_X * 0.5 - 45, GROUND_Y - 10, 90, 10); }
+                if (this.p2.trampolineTimer > 0) { ctx.fillStyle = '#ec4899'; ctx.fillRect(NET_X * 1.5 - 45, GROUND_Y - 10, 90, 10); }
+                if (this.p1.mirrorTimer > 0) { ctx.fillStyle = 'rgba(56, 189, 248, 0.45)'; ctx.fillRect(NET_X - 50, GROUND_Y - 170, 10, 170); }
+                if (this.p2.mirrorTimer > 0) { ctx.fillStyle = 'rgba(56, 189, 248, 0.45)'; ctx.fillRect(NET_X + 40, GROUND_Y - 170, 10, 170); }
+            }
+
+            drawNet() {
+                const ctx = this.ctx, netLeft = NET_X - NET_WIDTH / 2;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.15)'; ctx.fillRect(netLeft + 6, NET_TOP_Y + 4, NET_WIDTH, NET_HEIGHT);
+                ctx.fillStyle = (this.p1.netWallTimer > 0 || this.p2.netWallTimer > 0) ? '#fef3c7' : '#f8fafc';
+                ctx.fillRect(netLeft, NET_TOP_Y, NET_WIDTH, NET_HEIGHT);
+
+                ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5;
+                for (let y = NET_TOP_Y + 12; y < GROUND_Y; y += 14) {
+                    ctx.beginPath(); ctx.moveTo(netLeft, y); ctx.lineTo(netLeft + NET_WIDTH, y); ctx.stroke();
+                }
+                ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5; ctx.strokeRect(netLeft, NET_TOP_Y, NET_WIDTH, NET_HEIGHT);
+                ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(NET_X, NET_TOP_Y, NET_WIDTH / 2 + 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            }
+
+            drawShadows() {
+                const ctx = this.ctx;
+                const drawEntityShadow = (x, y, baseRadius) => {
+                    const heightRatio = Math.max(0.25, 1 - (GROUND_Y - y) / 420);
+                    ctx.fillStyle = `rgba(113, 63, 18, ${0.32 * heightRatio})`;
+                    ctx.beginPath(); ctx.ellipse(x, GROUND_Y + 2, baseRadius * heightRatio, 6 * heightRatio, 0, 0, Math.PI * 2); ctx.fill();
+                };
+                drawEntityShadow(this.p1.x, this.p1.y + this.p1.radius, this.p1.radius);
+                drawEntityShadow(this.p2.x, this.p2.y + this.p2.radius, this.p2.radius);
+                drawEntityShadow(this.ball.x, this.ball.y + this.ball.radius, this.ball.radius * 0.9);
+            }
+
+            draw() {
+                const ctx = this.ctx;
+                ctx.save();
+                if (this.shakeTimer > 0) {
+                    const mag = this.shakeTimer * 0.7;
+                    ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+                }
+
+                this.drawBackground();
+                this.drawShadows();
+                this.drawNet();
+
+                this.clones.forEach(c => c.draw(ctx));
+                this.p1.draw(ctx);
+                this.p2.draw(ctx);
+                this.ball.draw(ctx);
+                this.particles.forEach(p => p.draw(ctx));
+
+                if (this.p1.timeStopTimer > 0 || this.p2.timeStopTimer > 0) {
+                    ctx.fillStyle = 'rgba(14, 165, 233, 0.22)'; ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+                    ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, GAME_WIDTH - 8, GAME_HEIGHT - 8);
+                }
+                ctx.restore();
+            }
+
+            loop(timestamp) {
+                if (!this.lastFrameTime) this.lastFrameTime = timestamp;
+                const deltaMs = Math.min(timestamp - this.lastFrameTime, 100);
+                this.lastFrameTime = timestamp;
+                this.accumulator += deltaMs;
+
+                while (this.accumulator >= this.fixedStepMs) {
+                    this.update();
+                    this.accumulator -= this.fixedStepMs;
+                }
+
+                this.draw();
+                requestAnimationFrame(this.loop);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            window.game = new VolleyballGame();
+        });
+    </script>
+</body>
+</html>
